@@ -5,10 +5,13 @@ import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import net.multyfora.sta.SplittheAtom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
-import net.minecraft.world.level.block.entity.BlockEntity;
+import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import com.simibubi.create.foundation.advancement.AllAdvancements;
+import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
+import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 
-public class BasicCentrifugeBlockEntity extends BlockEntity {
+public class BasicCentrifugeBlockEntity extends KineticBlockEntity {
 
     private double angle;
     private double previousAngle;
