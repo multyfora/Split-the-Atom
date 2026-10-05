@@ -23,16 +23,20 @@ public class RisingSteamParticle extends TextureSheetParticle {
             SpriteSet sprites) {
         super(level, x, y, z, 0.0D, 0.0D, 0.0D);
         this.sprites = sprites;
-        this.xd = xd;
+        this.xd = xd + (level.random.nextDouble() - 0.5D) * 0.012D;
         this.yd = yd + LIFT;
-        this.zd = zd;
-        this.quadSize = 0.04F + level.random.nextFloat() * 0.04F;
+        this.zd = zd + (level.random.nextDouble() - 0.5D) * 0.012D;
+        this.quadSize = 0.10F + level.random.nextFloat() * 0.10F;
         this.gravity = GRAVITY;
-        this.friction = 0.92F;
-        this.lifetime = 22 + level.random.nextInt(14);
-        this.rCol = 0.85F;
-        this.gCol = 0.88F;
-        this.bCol = 0.92F;
+        this.friction = 0.93F;
+        this.lifetime = 26 + level.random.nextInt(16);
+        this.roll = level.random.nextFloat() * 6.2832F;
+        this.oRoll = this.roll;
+        float shade = 0.86F + level.random.nextFloat() * 0.10F;
+        this.rCol = shade;
+        this.gCol = shade + 0.02F;
+        this.bCol = Math.min(1.0F, shade + 0.06F);
+        this.setAlpha(0.26F + level.random.nextFloat() * 0.22F);
         this.pickSprite(sprites);
     }
 
@@ -45,13 +49,16 @@ public class RisingSteamParticle extends TextureSheetParticle {
     public void tick() {
         super.tick();
         this.setSpriteFromAge(sprites);
+        this.oRoll = this.roll;
+        this.roll += 0.004F;
     }
 
     @Override
     public float getQuadSize(float scaleFactor) {
         float age = (float) this.age / (float) this.lifetime;
-        float fade = Math.min(1.0F, age * 5.0F) * (1.0F - age);
-        return this.quadSize * fade;
+        float fade = Math.min(1.0F, age * 6.0F) * (1.0F - age * age);
+        float growth = 0.55F + 1.7F * age;
+        return this.quadSize * growth * fade;
     }
 
     public record Provider(SpriteSet sprites) implements ParticleProvider<SimpleParticleType> {

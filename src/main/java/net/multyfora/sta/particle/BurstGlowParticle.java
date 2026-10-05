@@ -32,8 +32,8 @@ public class BurstGlowParticle extends Particle {
 
     private static final int FLASH_LIFE = 7;
     private static final int FIRE_LIFE = 16;
-    private static final int FIRE_LAT = 7;
-    private static final int FIRE_LON = 14;
+    private static final int FIRE_LAT = 8;
+    private static final int FIRE_LON = 18;
     private static final int FIRE_STRIDE = FIRE_LON + 1;
     private static final int EMBER_COUNT = 30;
 
@@ -72,7 +72,8 @@ public class BurstGlowParticle extends Particle {
         }
 
         int maxLife = FIRE_LIFE;
-        for (int i = 0; i < EMBER_COUNT; i++) {
+        int emberCount = Math.min(44, Math.round(20 + radius * 2.6F));
+        for (int i = 0; i < emberCount; i++) {
             Ember ember = new Ember(random, x, y, z, radius);
             embers.add(ember);
             maxLife = Math.max(maxLife, ember.total);
@@ -220,6 +221,9 @@ public class BurstGlowParticle extends Particle {
             return;
         }
         float fade = pow(1.0F - u, 1.5F);
+        float rise = ease(u, 1.8F) * radius * 0.30F;
+        float yScale = 1.0F + 0.45F * u;
+        float xzScale = 1.0F - 0.10F * u;
 
         float r;
         float g;
@@ -249,14 +253,14 @@ public class BurstGlowParticle extends Particle {
                 float theta = TWO_PI * j / FIRE_LON;
                 float wobble = 1.0F + fireWobble[i * FIRE_STRIDE + j] * 0.16F;
                 int k = (i * FIRE_STRIDE + j) * 3;
-                firePos[k] = radiusNow * cv * (float) Math.cos(theta) * wobble;
-                firePos[k + 1] = radiusNow * sv * wobble;
-                firePos[k + 2] = radiusNow * cv * (float) Math.sin(theta) * wobble;
+                firePos[k] = radiusNow * cv * (float) Math.cos(theta) * wobble * xzScale;
+                firePos[k + 1] = radiusNow * sv * wobble * yScale;
+                firePos[k + 2] = radiusNow * cv * (float) Math.sin(theta) * wobble * xzScale;
             }
         }
 
         float cx = (float) (x - cam.x);
-        float cy = (float) (y - cam.y);
+        float cy = (float) (y + rise - cam.y);
         float cz = (float) (z - cam.z);
 
         for (int i = 0; i < FIRE_LAT; i++) {

@@ -31,9 +31,9 @@ public final class HeatTuning {
     public static final double TANK_BURST_RADIUS_BASE = 2.0D;
     public static final double TANK_BURST_RADIUS_PER_BLOCK = 1.0D / 128.0D;
     public static final double TANK_BURST_RADIUS_MAX = 6.0D;
-    public static final int TANK_BURST_CLOUD_PARTICLES = 16;
-    public static final int TANK_BURST_STEAM_PARTICLES = 64;
-    public static final int TANK_BURST_SMOKE_PARTICLES = 16;
+    public static final int TANK_BURST_CLOUD_PARTICLES = 20;
+    public static final int TANK_BURST_STEAM_PARTICLES = 96;
+    public static final int TANK_BURST_SMOKE_PARTICLES = 24;
     public static final int TANK_STEAM_INTERVAL = 4;
     public static final double TANK_PASSIVE_TEMPERATURE = 323.15D;
     public static final double TANK_HEATED_TEMPERATURE = 393.15D;

@@ -8,6 +8,8 @@
   },
   "client": [
     "ParticleRiseMixin",
-    "FluidStackParticleMixin"
+    "FluidStackParticleMixin",
+    "FluidParticleDataAccessor",
+    "FluidFXMixin"
   ]
 }

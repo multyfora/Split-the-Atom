@@ -403,10 +403,6 @@ public class ReinforcedTankBlockEntity extends FluidTankBlockEntity {
                 + (HeatTuning.STEAM_JET_SIZE_MAX - HeatTuning.STEAM_JET_SIZE_MIN) * Math.sqrt(across);
         level.sendParticles(new SteamJetOptions((float) reach, (float) size, face.get3DDataValue()),
                 x, y, z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
-        level.sendParticles(StaParticles.STEAM.get(),
-                x + face.getStepX() * reach * 0.4D, y + face.getStepY() * reach * 0.4D,
-                z + face.getStepZ() * reach * 0.4D, Math.max(4, Math.round(6.0F * (float) size)),
-                reach * 0.25D, reach * 0.25D, reach * 0.25D, 0.04D);
         level.playSound(null, x, y, z, SoundEvents.LAVA_EXTINGUISH, SoundSource.BLOCKS,
                 0.6F * (0.7F + 0.3F * (float) size), 1.45F + level.random.nextFloat() * 0.25F);
     }

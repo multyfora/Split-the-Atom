@@ -6,6 +6,7 @@ import static net.multyfora.sta.particle.BurstDraw.frac;
 import static net.multyfora.sta.particle.BurstDraw.lerp;
 import static net.multyfora.sta.particle.BurstDraw.pow;
 import static net.multyfora.sta.particle.BurstDraw.quad2;
+import static net.multyfora.sta.particle.BurstDraw.triUv;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,8 +24,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 import net.multyfora.sta.heat.HeatTuning;
 
@@ -36,15 +41,21 @@ public class SteamJetParticle extends Particle {
 
     private static final float TWO_PI = (float) (Math.PI * 2.0);
 
-    private static final int PLUME_RINGS = 12;
-    private static final int PLUME_SEGS = 16;
+    private static final int PLUME_RINGS = 16;
+    private static final int PLUME_SEGS = 22;
     private static final int PLUME_STRIDE = PLUME_SEGS + 1;
-    private static final int CORE_RINGS = 7;
-    private static final int CORE_SEGS = 12;
+    private static final int CORE_RINGS = 9;
+    private static final int CORE_SEGS = 16;
     private static final int CORE_STRIDE = CORE_SEGS + 1;
     private static final float CORE_TIP = 0.6F;
     private static final int SPRAY_COUNT = 12;
     private static final int NOSE_FLASH_LIFE = 8;
+    private static final int DIAMOND_SEGS = 10;
+    private static final int IMPACT_SEGS = 16;
+
+    private static final float LIGHT_X = 0.48F;
+    private static final float LIGHT_Y = 0.78F;
+    private static final float LIGHT_Z = 0.40F;
 
     private static final float NOISE_U1 = 0.5F;
     private static final float NOISE_V0 = 0.52F;
@@ -59,6 +70,8 @@ public class SteamJetParticle extends Particle {
     private static final float STREAK_V1 = 0.98F;
 
     private final float reach;
+    private final float effectiveReach;
+    private final boolean impact;
     private final float size;
     private final float dirX;
     private final float dirY;
@@ -108,6 +121,18 @@ public class SteamJetParticle extends Particle {
         this.lifetime = HeatTuning.STEAM_JET_LIFE;
         this.hasPhysics = false;
 
+        Vec3 start = new Vec3(x, y, z);
+        Vec3 end = start.add(dirX * reach, dirY * reach, dirZ * reach);
+        BlockHitResult hit = level.clip(new ClipContext(start, end,
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+        if (hit.getType() != HitResult.Type.MISS) {
+            this.effectiveReach = (float) Math.max(0.0D, hit.getLocation().distanceTo(start) - 0.06D);
+            this.impact = this.effectiveReach < this.reach - 0.05F;
+        } else {
+            this.effectiveReach = this.reach;
+            this.impact = false;
+        }
+
         long seed = Double.doubleToLongBits(x) * 0x9E3779B97F4A7C15L
                 + Double.doubleToLongBits(y) * 0xC2B2AE3D27D4EB4FL
                 + Double.doubleToLongBits(z) * 0x165667B19E3779F9L
@@ -150,6 +175,20 @@ public class SteamJetParticle extends Particle {
             spray.vx *= 0.965D;
             spray.vy = spray.vy * 0.965D - 0.10D;
             spray.vz *= 0.965D;
+            if (impact) {
+                double along = (spray.x - x) * dirX + (spray.y - y) * dirY + (spray.z - z) * dirZ;
+                if (along > effectiveReach - 0.05D) {
+                    double vAlong = spray.vx * dirX + spray.vy * dirY + spray.vz * dirZ;
+                    if (vAlong > 0.0D) {
+                        spray.vx -= dirX * vAlong;
+                        spray.vy -= dirY * vAlong;
+                        spray.vz -= dirZ * vAlong;
+                        spray.vx *= 1.30D;
+                        spray.vy *= 1.30D;
+                        spray.vz *= 1.30D;
+                    }
+                }
+            }
             spray.x += spray.vx;
             spray.y += spray.vy;
             spray.z += spray.vz;
@@ -165,92 +204,142 @@ public class SteamJetParticle extends Particle {
         float alphaMul = clamp01(ageF / 3.0F)
                 * (1.0F - clamp01((ageF - lifetime * 0.55F) / (lifetime * 0.45F)));
 
-        if (progress > 0.02F && alphaMul > 0.004F) {
+        if (progress > 0.02F && alphaMul > 0.004F && effectiveReach > 0.25F) {
             renderPlume(buffer, cam, ageF, progress, alphaMul);
+            renderDiamonds(buffer, cam, ageF, progress, alphaMul);
             renderCore(buffer, cam, ageF, progress, alphaMul);
+        }
+        if (impact && alphaMul > 0.004F) {
+            renderImpact(buffer, cam, ageF, progress, alphaMul);
         }
         renderNose(buffer, cam, ageF);
         renderSpray(buffer, cam, ageF);
     }
 
     private float axisAlong(float t, float progress) {
-        return pow(t, 0.85F) * reach * progress;
+        return pow(t, 0.85F) * effectiveReach * progress;
     }
 
     private float axisLift(float t) {
-        return pow(t, 2.4F) * reach * 0.20F * liftScale;
+        return pow(t, 2.4F) * effectiveReach * 0.20F * liftScale;
     }
 
     private float axisSway(float t, float ageF) {
         return (float) Math.sin(t * 4.2F - ageF * 0.06F + phase)
-                * pow(t, 1.8F) * reach * 0.05F;
+                * pow(t, 1.8F) * effectiveReach * 0.05F;
     }
 
     private float radiusAt(float t) {
         float shear = Math.max(0.0F, t - 0.16F);
         float billow = Math.max(0.0F, (t - 0.5F) / 0.5F);
-        return (0.26F + reach * (0.115F * shear + 0.10F * pow(billow, 1.5F))) * size;
+        float rollover = pow(Math.max(0.0F, (t - 0.78F) / 0.22F), 2.0F);
+        return (0.26F + effectiveReach * (0.115F * shear + 0.10F * pow(billow, 1.5F)
+                + 0.20F * rollover)) * size;
     }
 
     private void renderPlume(VertexConsumer buf, Vec3 cam, float ageF, float progress, float alphaMul) {
+        emitPlumePass(buf, cam, ageF, progress, alphaMul * 0.24F, 1.55F, true);
+        emitPlumePass(buf, cam, ageF, progress, alphaMul * 1.40F, 1.0F, false);
+    }
+
+    private void emitPlumePass(VertexConsumer buf, Vec3 cam, float ageF, float progress,
+            float alphaScale, float radiusMul, boolean halo) {
         float swirl = ageF * 0.03F + phase;
+        float camX = (float) cam.x;
+        float camY = (float) cam.y;
+        float camZ = (float) cam.z;
         for (int i = 0; i <= PLUME_RINGS; i++) {
             float t = i / (float) PLUME_RINGS;
             float along = axisAlong(t, progress);
             float lift = axisLift(t);
             float sway = axisSway(t, ageF);
-            float baseRadius = radiusAt(t);
+            float baseRadius = radiusAt(t) * radiusMul;
             float ax = (float) x + dirX * along + bAX * sway;
             float ay = (float) y + dirY * along + lift + bAY * sway;
             float az = (float) z + dirZ * along + bAZ * sway;
             for (int j = 0; j <= PLUME_SEGS; j++) {
                 int cell = i * PLUME_STRIDE + j;
                 float theta = TWO_PI * j / PLUME_SEGS + t * 1.35F + swirl;
-                float amp = 0.05F + 0.38F * pow(t, 1.4F);
-                float wobble = 1.0F + plumeJitter[cell] * amp
+                float billow = (float) (Math.sin(theta * 3.0F + t * 6.0F + phase + ageF * 0.09F) * 0.50F
+                        + Math.sin(theta * 5.0F - t * 4.2F + phase * 1.7F - ageF * 0.06F) * 0.32F
+                        + Math.sin(theta * 9.0F + t * 10.0F + phase * 2.3F + ageF * 0.14F) * 0.18F);
+                float billowAmp = halo ? 0.045F : 0.10F + 0.30F * pow(t, 1.3F);
+                float wobble = 1.0F + plumeJitter[cell] * (0.05F + 0.20F * t)
                         + (float) Math.sin(ageF * 0.16F + i * 1.35F + phase) * (0.02F + 0.05F * t);
-                float radius = baseRadius * wobble;
+                float radius = baseRadius * (1.0F + billow * billowAmp) * wobble;
                 float c = (float) Math.cos(theta);
                 float s = (float) Math.sin(theta);
-                float px = ax + bAX * c * radius + bBX * s * radius;
-                float py = ay + bAY * c * radius + bBY * s * radius;
-                float pz = az + bAZ * c * radius + bBZ * s * radius;
+                float nx = bAX * c + bBX * s;
+                float ny = bAY * c + bBY * s;
+                float nz = bAZ * c + bBZ * s;
+                float px = ax + nx * radius;
+                float py = ay + ny * radius;
+                float pz = az + nz * radius;
                 int k = cell * 3;
                 plumePos[k] = px;
                 plumePos[k + 1] = py;
                 plumePos[k + 2] = pz;
 
-                float flicker = 0.80F + 0.20F * (float) Math.sin(ageF * 0.45F + i * 1.1F + j * 0.25F);
-                float condense = clamp01((t - 0.01F) / 0.10F);
-                plumeAlpha[cell] = condense * pow(1.0F - t, 1.0F) * alphaMul * flicker
-                        * lerp(1.25F, 0.95F, t);
+                float condense = clamp01((t - 0.01F) / (halo ? 0.18F : 0.08F));
+                float rollover = pow(Math.max(0.0F, (t - 0.78F) / 0.22F), 2.0F);
+                float density;
+                if (halo) {
+                    density = condense * pow(1.0F - t, 0.55F);
+                } else {
+                    float flicker = 0.82F + 0.18F * (float) Math.sin(ageF * 0.45F + i * 1.1F + j * 0.25F);
+                    density = condense * pow(1.0F - t, 0.85F) * flicker * lerp(1.30F, 0.95F, t)
+                            * (1.0F - 0.45F * rollover);
+                }
+                plumeAlpha[cell] = density * alphaScale;
                 plumeLight[cell] = lightAt(px, py, pz);
             }
         }
 
-        float camX = (float) cam.x;
-        float camY = (float) cam.y;
-        float camZ = (float) cam.z;
         for (int i = 0; i < PLUME_RINGS; i++) {
             float t0 = i / (float) PLUME_RINGS;
             float t1 = (i + 1) / (float) PLUME_RINGS;
-            float r = lerp(1.0F, 0.88F, t1);
-            float g = lerp(1.0F, 0.92F, t1);
-            float b = lerp(1.0F, 0.98F, t1);
+            float r;
+            float g;
+            float b;
+            if (halo) {
+                r = 0.93F;
+                g = 0.96F;
+                b = 1.0F;
+            } else {
+                r = lerp(1.0F, 0.85F, t1);
+                g = lerp(1.0F, 0.90F, t1);
+                b = lerp(0.98F, 1.0F, t1);
+            }
             for (int j = 0; j < PLUME_SEGS; j++) {
                 int c00 = i * PLUME_STRIDE + j;
                 int c10 = (i + 1) * PLUME_STRIDE + j;
                 int c11 = (i + 1) * PLUME_STRIDE + j + 1;
                 int c01 = i * PLUME_STRIDE + j + 1;
 
-                float u0 = frac(j * 0.13F + t0 * 0.6F - ageF * (0.045F + 0.05F * t0)) * NOISE_U1;
-                float u1 = frac((j + 1) * 0.13F + t0 * 0.6F - ageF * (0.045F + 0.05F * t0)) * NOISE_U1;
-                float v0 = NOISE_V0 + frac(i * 0.19F - ageF * 0.03F) * (NOISE_V1 - NOISE_V0);
-                float v1 = NOISE_V0 + frac((i + 1) * 0.19F - ageF * 0.03F) * (NOISE_V1 - NOISE_V0);
+                float u0;
+                float u1;
+                float v0;
+                float v1;
+                if (halo) {
+                    u0 = GLOW_U0 + (GLOW_U1 - GLOW_U0) * (0.45F + 0.10F * (j / (float) PLUME_SEGS));
+                    u1 = GLOW_U0 + (GLOW_U1 - GLOW_U0) * (0.45F + 0.10F * ((j + 1) / (float) PLUME_SEGS));
+                    v0 = GLOW_V0 + (GLOW_V1 - GLOW_V0) * (0.45F + 0.10F * t0);
+                    v1 = GLOW_V0 + (GLOW_V1 - GLOW_V0) * (0.45F + 0.10F * t1);
+                } else {
+                    u0 = frac(j * 0.13F + t0 * 0.6F - ageF * (0.018F + 0.022F * t0)) * NOISE_U1;
+                    u1 = frac((j + 1) * 0.13F + t0 * 0.6F - ageF * (0.018F + 0.022F * t0)) * NOISE_U1;
+                    v0 = NOISE_V0 + frac(i * 0.19F - ageF * 0.012F) * (NOISE_V1 - NOISE_V0);
+                    v1 = NOISE_V0 + frac((i + 1) * 0.19F - ageF * 0.012F) * (NOISE_V1 - NOISE_V0);
+                }
 
                 float qThetaJ = TWO_PI * (j + 0.5F) / PLUME_SEGS + t0 * 1.35F + swirl;
-                float shade = 0.84F + 0.16F * (bAY * (float) Math.cos(qThetaJ)
-                        + bBY * (float) Math.sin(qThetaJ));
+                float qc = (float) Math.cos(qThetaJ);
+                float qs = (float) Math.sin(qThetaJ);
+                float nx = bAX * qc + bBX * qs;
+                float ny = bAY * qc + bBY * qs;
+                float nz = bAZ * qc + bBZ * qs;
+                float ndl = Math.max(0.0F, nx * LIGHT_X + ny * LIGHT_Y + nz * LIGHT_Z);
+                float shade = halo ? 0.84F + 0.16F * ndl : 0.68F + 0.32F * ndl;
 
                 int k00 = c00 * 3;
                 int k10 = c10 * 3;
@@ -265,13 +354,16 @@ public class SteamJetParticle extends Particle {
                         u1, v1, plumeAlpha[c11], plumeLight[c11],
                         plumePos[k01] - camX, plumePos[k01 + 1] - camY, plumePos[k01 + 2] - camZ,
                         u1, v0, plumeAlpha[c01], plumeLight[c01],
-                        r * shade, g * shade, b * shade, 0.55F);
+                        r * shade, g * shade, b * shade, halo ? 0.28F : 0.35F);
             }
         }
     }
 
     private void renderCore(VertexConsumer buf, Vec3 cam, float ageF, float progress, float alphaMul) {
         float swirl = ageF * 0.05F + phase;
+        float camX = (float) cam.x;
+        float camY = (float) cam.y;
+        float camZ = (float) cam.z;
         for (int i = 0; i <= CORE_RINGS; i++) {
             float t = (i / (float) CORE_RINGS) * CORE_TIP;
             float along = axisAlong(t, progress);
@@ -297,14 +389,13 @@ public class SteamJetParticle extends Particle {
                 corePos[k + 2] = pz;
 
                 float condense = clamp01((t - 0.01F) / 0.04F);
-                coreAlpha[cell] = condense * pow(1.0F - t / CORE_TIP, 1.4F) * alphaMul * 0.95F;
+                float throat = clamp01(1.0F - t / (CORE_TIP * 0.30F)) * 0.25F;
+                coreAlpha[cell] = condense * (pow(1.0F - t / CORE_TIP, 1.2F) * 1.15F + throat)
+                        * alphaMul;
                 coreLight[cell] = lightAt(px, py, pz);
             }
         }
 
-        float camX = (float) cam.x;
-        float camY = (float) cam.y;
-        float camZ = (float) cam.z;
         for (int i = 0; i < CORE_RINGS; i++) {
             float t0 = (i / (float) CORE_RINGS) * CORE_TIP;
             for (int j = 0; j < CORE_SEGS; j++) {
@@ -331,8 +422,130 @@ public class SteamJetParticle extends Particle {
                         u1, v1, coreAlpha[c11], coreLight[c11],
                         corePos[k01] - camX, corePos[k01 + 1] - camY, corePos[k01 + 2] - camZ,
                         u1, v0, coreAlpha[c01], coreLight[c01],
-                        1.0F, 1.0F, 1.0F, 0.65F);
+                        1.0F, 1.0F, 1.0F, 0.45F);
             }
+        }
+    }
+
+    private void renderDiamonds(VertexConsumer buf, Vec3 cam, float ageF, float progress, float alphaMul) {
+        if (effectiveReach < 1.0F) {
+            return;
+        }
+        int count = 2 + Math.round(size * 1.5F);
+        float camX = (float) cam.x;
+        float camY = (float) cam.y;
+        float camZ = (float) cam.z;
+        for (int d = 0; d < count; d++) {
+            float t = 0.07F + d * 0.09F;
+            if (t > CORE_TIP - 0.05F) {
+                break;
+            }
+            float tA = Math.max(0.01F, t - 0.022F);
+            float tB = t + 0.022F;
+            float pulse = 0.82F + 0.18F * (float) Math.sin(ageF * 0.9F + d * 1.7F + phase);
+            float alpha = 0.42F * alphaMul * pulse * clamp01((CORE_TIP - t) / 0.40F);
+            if (alpha <= 0.004F) {
+                continue;
+            }
+
+            float alongA = axisAlong(tA, progress);
+            float alongB = axisAlong(tB, progress);
+            if (alongB < 0.02F) {
+                continue;
+            }
+            float liftA = axisLift(tA);
+            float liftB = axisLift(tB);
+            float swayA = axisSway(tA, ageF);
+            float swayB = axisSway(tB, ageF);
+            float radA = radiusAt(t) * 0.50F;
+            float radB = radiusAt(t) * 0.44F;
+            float cAx = (float) x + dirX * alongA + bAX * swayA;
+            float cAy = (float) y + dirY * alongA + liftA + bAY * swayA;
+            float cAz = (float) z + dirZ * alongA + bAZ * swayA;
+            float cBx = (float) x + dirX * alongB + bBX * swayB;
+            float cBy = (float) y + dirY * alongB + liftB + bBY * swayB;
+            float cBz = (float) z + dirZ * alongB + bBZ * swayB;
+
+            int light = lightAt(cAx, cAy, cAz);
+            for (int j = 0; j < DIAMOND_SEGS; j++) {
+                float th0 = TWO_PI * j / DIAMOND_SEGS + phase;
+                float th1 = TWO_PI * (j + 1) / DIAMOND_SEGS + phase;
+                float c0 = (float) Math.cos(th0);
+                float s0 = (float) Math.sin(th0);
+                float c1 = (float) Math.cos(th1);
+                float s1 = (float) Math.sin(th1);
+
+                float a0x = cAx + (bAX * c0 + bBX * s0) * radA;
+                float a0y = cAy + (bAY * c0 + bBY * s0) * radA;
+                float a0z = cAz + (bAZ * c0 + bBZ * s0) * radA;
+                float a1x = cAx + (bAX * c1 + bBX * s1) * radA;
+                float a1y = cAy + (bAY * c1 + bBY * s1) * radA;
+                float a1z = cAz + (bAZ * c1 + bBZ * s1) * radA;
+                float b0x = cBx + (bAX * c0 + bBX * s0) * radB;
+                float b0y = cBy + (bAY * c0 + bBY * s0) * radB;
+                float b0z = cBz + (bAZ * c0 + bBZ * s0) * radB;
+                float b1x = cBx + (bAX * c1 + bBX * s1) * radB;
+                float b1y = cBy + (bAY * c1 + bBY * s1) * radB;
+                float b1z = cBz + (bAZ * c1 + bBZ * s1) * radB;
+
+                float u0 = frac(j * 0.33F + ageF * 0.11F) * NOISE_U1;
+                float u1 = frac((j + 1) * 0.33F + ageF * 0.11F) * NOISE_U1;
+
+                quad2(buf,
+                        a0x - camX, a0y - camY, a0z - camZ, u0, NOISE_V0, alpha, light,
+                        a1x - camX, a1y - camY, a1z - camZ, u1, NOISE_V0, alpha, light,
+                        b1x - camX, b1y - camY, b1z - camZ, u1, NOISE_V1, alpha, light,
+                        b0x - camX, b0y - camY, b0z - camZ, u0, NOISE_V1, alpha, light,
+                        0.90F, 0.95F, 1.0F, 0.6F);
+            }
+        }
+    }
+
+    private void renderImpact(VertexConsumer buf, Vec3 cam, float ageF, float progress, float alphaMul) {
+        float cx = (float) (x + dirX * (effectiveReach - 0.04F));
+        float cy = (float) (y + dirY * (effectiveReach - 0.04F));
+        float cz = (float) (z + dirZ * (effectiveReach - 0.04F));
+        float spread = (0.25F + 0.75F * ease(ageF / (lifetime * 0.45F), 1.7F))
+                * (0.55F + 0.45F * size);
+        float alpha = 0.32F * alphaMul * (0.75F + 0.25F * (float) Math.sin(ageF * 0.5F + phase));
+        if (alpha <= 0.004F || spread <= 0.02F) {
+            return;
+        }
+        float camX = (float) cam.x;
+        float camY = (float) cam.y;
+        float camZ = (float) cam.z;
+        float swirl = ageF * 0.09F + phase;
+        int lightC = lightAt(cx, cy, cz);
+
+        for (int j = 0; j < IMPACT_SEGS; j++) {
+            float th0 = TWO_PI * j / IMPACT_SEGS + swirl;
+            float th1 = TWO_PI * (j + 1) / IMPACT_SEGS + swirl;
+            float wob0 = 1.0F + 0.25F * (float) Math.sin(j * 2.3F + phase);
+            float wob1 = 1.0F + 0.25F * (float) Math.sin((j + 1) * 2.3F + phase);
+            float c0 = (float) Math.cos(th0) * spread * wob0;
+            float s0 = (float) Math.sin(th0) * spread * wob0;
+            float c1 = (float) Math.cos(th1) * spread * wob1;
+            float s1 = (float) Math.sin(th1) * spread * wob1;
+
+            float e0x = cx + bAX * c0 + bBX * s0;
+            float e0y = cy + bAY * c0 + bBY * s0;
+            float e0z = cz + bAZ * c0 + bBZ * s0;
+            float e1x = cx + bAX * c1 + bBX * s1;
+            float e1y = cy + bAY * c1 + bBY * s1;
+            float e1z = cz + bAZ * c1 + bBZ * s1;
+
+            float edgeAlpha0 = alpha * 0.25F * wob0;
+            float edgeAlpha1 = alpha * 0.25F * wob1;
+            float u0 = frac(j * 0.29F + ageF * 0.05F) * NOISE_U1;
+            float u1 = frac((j + 1) * 0.29F + ageF * 0.05F) * NOISE_U1;
+            int lightE0 = lightAt(e0x, e0y, e0z);
+            int lightE1 = lightAt(e1x, e1y, e1z);
+
+            triUv(buf,
+                    cx - camX, cy - camY, cz - camZ, u0, NOISE_V0, alpha, lightC,
+                    e0x - camX, e0y - camY, e0z - camZ, u0, NOISE_V1, edgeAlpha0, lightE0,
+                    e1x - camX, e1y - camY, e1z - camZ, u1, NOISE_V1, edgeAlpha1, lightE1,
+                    0.96F, 0.98F, 1.0F);
         }
     }
 
@@ -342,7 +555,7 @@ public class SteamJetParticle extends Particle {
         }
         float u = ageF / NOSE_FLASH_LIFE;
         float pulse = 1.0F + 0.30F * (float) Math.sin(u * TWO_PI * 1.5F);
-        float size = 0.34F * (1.0F - u * 0.5F) * pulse * this.size;
+        float size = 0.30F * (1.0F - u * 0.5F) * pulse * this.size;
         float alpha = pow(1.0F - u, 1.5F) * 0.65F;
         billboard(buf, cam, x, y, z, size, GLOW_U0, GLOW_V0, GLOW_U1, GLOW_V1,
                 alpha, 0.94F, 0.97F, 1.0F, LightTexture.FULL_BRIGHT);
@@ -417,8 +630,8 @@ public class SteamJetParticle extends Particle {
             sideZ /= sideLen;
 
             float length = clamp(speed * 0.16F, 0.06F, 0.9F) * spray.size;
-            float width = 0.022F + length * 0.04F;
-            float alpha = pow(1.0F - progress, 1.5F) * 0.8F;
+            float width = 0.028F + length * 0.05F;
+            float alpha = pow(1.0F - progress, 1.5F) * 0.8F * clamp01((ageF - 1.0F) / 2.0F);
             if (alpha <= 0.004F) {
                 continue;
             }

@@ -6,6 +6,7 @@ import static net.multyfora.sta.particle.BurstDraw.frac;
 import static net.multyfora.sta.particle.BurstDraw.lerp;
 import static net.multyfora.sta.particle.BurstDraw.pow;
 import static net.multyfora.sta.particle.BurstDraw.quad2;
+import static net.multyfora.sta.particle.BurstDraw.softPuff;
 import static net.multyfora.sta.particle.BurstDraw.tri;
 
 import java.util.ArrayList;
@@ -34,17 +35,20 @@ public class BurstParticle extends Particle {
     private static final float TWO_PI = (float) (Math.PI * 2.0);
     private static final float HALF_PI = (float) (Math.PI * 0.5);
 
-    private static final int LIFE = 50;
+    private static final int LIFE = 62;
+    private static final int SHARD_LIFE = 50;
     private static final int SHELL_LIFE = 20;
     private static final int SHELL_EXPAND = 8;
-    private static final int RING_LIFE = 34;
-    private static final int RING_EXPAND = 13;
+    private static final int RING_LIFE = 36;
+    private static final int RING_EXPAND = 14;
+    private static final int WAVE_LIFE = 8;
 
     private static final int SHELL_LAT = 10;
     private static final int SHELL_LON = 18;
     private static final int SHELL_STRIDE = SHELL_LON + 1;
     private static final int RING_SEGMENTS = 30;
-    private static final int SHARD_COUNT = 16;
+    private static final int WAVE_SEGMENTS = 40;
+    private static final int SHARD_BASE = 12;
 
     private static final double SHELL_BOXINESS = 0.55;
     private static final float SHELL_PEAK_ALPHA = 0.52F;
@@ -55,6 +59,15 @@ public class BurstParticle extends Particle {
     private static final float NOISE_U1 = 0.5F;
     private static final float NOISE_V0 = 0.52F;
     private static final float NOISE_V1 = 0.98F;
+    private static final float PUFF_UC = 0.75F;
+    private static final float PUFF_VC = 0.25F;
+    private static final float PUFF_HU = 0.20F;
+    private static final float PUFF_HV = 0.20F;
+
+    private static final float TRAIL_U0 = 0.67F;
+    private static final float TRAIL_U1 = 0.83F;
+    private static final float TRAIL_V0 = 0.14F;
+    private static final float TRAIL_V1 = 0.36F;
 
     private final float radius;
     private final float halfWidth;
@@ -66,7 +79,10 @@ public class BurstParticle extends Particle {
     private final float[] shellWobble = new float[(SHELL_LAT + 1) * SHELL_STRIDE];
     private final float[] ringRadiusJitter = new float[RING_SEGMENTS];
     private final float[] ringAlphaJitter = new float[RING_SEGMENTS];
-    private final List<Shard> shards = new ArrayList<>(SHARD_COUNT);
+    private final float[] ringLiftJitter = new float[RING_SEGMENTS];
+    private final float[] waveJitter = new float[WAVE_SEGMENTS];
+    private final List<Shard> shards;
+    private final List<Dust> dusts;
 
     private final float[] exScratch = new float[3];
     private final float[] eyScratch = new float[3];
@@ -91,13 +107,27 @@ public class BurstParticle extends Particle {
         for (int i = 0; i < RING_SEGMENTS; i++) {
             ringRadiusJitter[i] = random.nextFloat();
             ringAlphaJitter[i] = 0.55F + random.nextFloat() * 0.45F;
+            ringLiftJitter[i] = random.nextFloat() * 2.0F - 1.0F;
+        }
+        for (int i = 0; i < WAVE_SEGMENTS; i++) {
+            waveJitter[i] = random.nextFloat();
         }
         double cx = x;
         double cy = y + halfHeight;
         double cz = z;
-        for (int i = 0; i < SHARD_COUNT; i++) {
-            shards.add(new Shard(random, cx, cy, cz, radius));
+        int shardCount = Math.min(26, Math.round(SHARD_BASE + radius * 2.2F));
+        List<Shard> shardList = new ArrayList<>(shardCount);
+        for (int i = 0; i < shardCount; i++) {
+            shardList.add(new Shard(random, cx, cy, cz, radius));
         }
+        this.shards = shardList;
+
+        int dustCount = Math.min(20, 10 + Math.round(radius * 1.6F));
+        List<Dust> dustList = new ArrayList<>(dustCount);
+        for (int i = 0; i < dustCount; i++) {
+            dustList.add(new Dust(random, x, y, z, halfWidth, halfHeight, radius));
+        }
+        this.dusts = dustList;
     }
 
     @Override
@@ -123,6 +153,12 @@ public class BurstParticle extends Particle {
             shard.xo = shard.x;
             shard.yo = shard.y;
             shard.zo = shard.z;
+            shard.hx1 = shard.hx0;
+            shard.hy1 = shard.hy0;
+            shard.hz1 = shard.hz0;
+            shard.hx0 = shard.x;
+            shard.hy0 = shard.y;
+            shard.hz0 = shard.z;
             shard.vy -= 0.26D;
             shard.vx *= 0.986D;
             shard.vy *= 0.986D;
@@ -152,7 +188,8 @@ public class BurstParticle extends Particle {
         Vec3 cam = camera.getPosition();
         float ageF = age + partialTicks;
 
-        if (ageF < LIFE - 1.0F) {
+        renderDust(buffer, cam, ageF);
+        if (ageF < SHARD_LIFE) {
             renderShards(buffer, cam, ageF);
         }
         if (ageF < SHELL_LIFE) {
@@ -161,6 +198,125 @@ public class BurstParticle extends Particle {
         if (ageF < RING_LIFE) {
             renderRing(buffer, cam, ageF);
         }
+        if (ageF < WAVE_LIFE) {
+            renderWave(buffer, cam, ageF);
+        }
+    }
+
+    private void renderWave(VertexConsumer buf, Vec3 cam, float ageF) {
+        float u = clamp01(ageF / WAVE_LIFE);
+        float waveR = halfWidth + 0.35F + radius * 1.65F * ease(u, 1.9F);
+        float band = 0.10F + 0.38F * u;
+        float alpha = pow(1.0F - u, 1.8F) * 0.80F;
+        if (alpha <= 0.004F) {
+            return;
+        }
+        float deck = (float) y + 0.05F + u * 0.30F;
+        float r = 0.92F;
+        float g = 0.96F;
+        float b = 1.0F;
+
+        for (int s = 0; s < WAVE_SEGMENTS; s++) {
+            int sNext = (s + 1) % WAVE_SEGMENTS;
+            float a0 = TWO_PI * s / WAVE_SEGMENTS;
+            float a1 = TWO_PI * sNext / WAVE_SEGMENTS;
+            float j0 = 0.94F + 0.12F * waveJitter[s];
+            float j1 = 0.94F + 0.12F * waveJitter[sNext];
+            float segAlpha0 = alpha * (0.55F + 0.45F * waveJitter[s]);
+            float segAlpha1 = alpha * (0.55F + 0.45F * waveJitter[sNext]);
+
+            float in0x = (float) (x + Math.cos(a0) * waveR * j0);
+            float in0z = (float) (z + Math.sin(a0) * waveR * j0);
+            float in1x = (float) (x + Math.cos(a1) * waveR * j1);
+            float in1z = (float) (z + Math.sin(a1) * waveR * j1);
+            float ou0x = (float) (x + Math.cos(a0) * (waveR + band) * j0);
+            float ou0z = (float) (z + Math.sin(a0) * (waveR + band) * j0);
+            float ou1x = (float) (x + Math.cos(a1) * (waveR + band) * j1);
+            float ou1z = (float) (z + Math.sin(a1) * (waveR + band) * j1);
+
+            int light = lightAt(in0x, deck, in0z);
+
+            float tu0 = NOISE_U0 + (NOISE_U1 - NOISE_U0) * frac(s * 0.61F);
+            float tu1 = NOISE_U0 + (NOISE_U1 - NOISE_U0) * frac(sNext * 0.61F);
+
+            quad2(buf,
+                    (float) (in0x - cam.x), (float) (deck - cam.y), (float) (in0z - cam.z),
+                    tu0, NOISE_V0, segAlpha0, light,
+                    (float) (in1x - cam.x), (float) (deck - cam.y), (float) (in1z - cam.z),
+                    tu1, NOISE_V0, segAlpha1, light,
+                    (float) (ou1x - cam.x), (float) (deck + band * 0.4F - cam.y), (float) (ou1z - cam.z),
+                    tu1, NOISE_V1, segAlpha1, light,
+                    (float) (ou0x - cam.x), (float) (deck + band * 0.4F - cam.y), (float) (ou0z - cam.z),
+                    tu0, NOISE_V1, segAlpha0, light,
+                    r, g, b, 0.7F);
+        }
+    }
+
+    private void renderDust(VertexConsumer buf, Vec3 cam, float ageF) {
+        for (Dust dust : dusts) {
+            float local = ageF - dust.delay;
+            if (local <= 0.0F || local >= dust.life) {
+                continue;
+            }
+            float u = clamp01(local / dust.life);
+            float alpha = clamp01(local / 5.0F) * pow(1.0F - u, 1.5F) * 0.34F;
+            if (alpha <= 0.004F) {
+                continue;
+            }
+            double px = dust.x + dust.driftX * local;
+            double py = dust.y + dust.rise * local;
+            double pz = dust.z + dust.driftZ * local;
+            float size = dust.baseSize + dust.grow * local;
+            float heat = clamp01(1.0F - local / 14.0F);
+            float shadeMul = 0.85F + 0.15F * dust.shade;
+            float r = lerp(0.52F, 0.88F, heat) * shadeMul;
+            float g = lerp(0.48F, 0.86F, heat) * shadeMul;
+            float b = lerp(0.44F, 0.84F, heat) * shadeMul;
+            int light = lightAt(px, py, pz);
+            billboardNoise(buf, cam, px, py, pz, size, dust.spin + dust.spinSpeed * local,
+                    alpha, r, g, b, light);
+        }
+    }
+
+    private void billboardNoise(VertexConsumer buf, Vec3 cam, double wx, double wy, double wz,
+            float size, float angle, float alpha, float r, float g, float b, int light) {
+        if (alpha <= 0.004F || size <= 0.01F) {
+            return;
+        }
+        float cx = (float) (wx - cam.x);
+        float cy = (float) (wy - cam.y);
+        float cz = (float) (wz - cam.z);
+        float centreLen = (float) Math.sqrt(cx * cx + cy * cy + cz * cz);
+        float dx;
+        float dy;
+        float dz;
+        if (centreLen < 1.0E-4F) {
+            dx = 0.0F;
+            dy = 0.0F;
+            dz = -1.0F;
+        } else {
+            dx = -cx / centreLen;
+            dy = -cy / centreLen;
+            dz = -cz / centreLen;
+        }
+        float upRefY = Math.abs(dy) > 0.99F ? 0.0F : 1.0F;
+        float upRefZ = Math.abs(dy) > 0.99F ? 1.0F : 0.0F;
+        float rx = dy * upRefZ - dz * upRefY;
+        float ry = -dx * upRefZ;
+        float rz = dx * upRefY;
+        float rLen = (float) Math.sqrt(rx * rx + ry * ry + rz * rz);
+        if (rLen < 1.0E-4F) {
+            return;
+        }
+        rx /= rLen;
+        ry /= rLen;
+        rz /= rLen;
+        float ux = ry * dz - rz * dy;
+        float uy = rz * dx - rx * dz;
+        float uz = rx * dy - ry * dx;
+
+        softPuff(buf, cx, cy, cz, rx, ry, rz, ux, uy, uz, size, angle,
+                PUFF_UC, PUFF_VC, PUFF_HU, PUFF_HV, 9, alpha, r, g, b, light);
     }
 
     private void renderShell(VertexConsumer buf, Vec3 cam, float ageF) {
@@ -317,9 +473,9 @@ public class BurstParticle extends Particle {
             return;
         }
 
-        float r = 0.60F;
-        float g = 0.54F;
-        float b = 0.45F;
+        float r = lerp(0.66F, 0.52F, age01);
+        float g = lerp(0.60F, 0.47F, age01);
+        float b = lerp(0.51F, 0.41F, age01);
         float deck = (float) y;
 
         for (int s = 0; s < RING_SEGMENTS; s++) {
@@ -330,6 +486,8 @@ public class BurstParticle extends Particle {
             float f1 = 0.90F + 0.20F * ringRadiusJitter[sNext];
             float alpha0 = fade * 0.62F * ringAlphaJitter[s];
             float alpha1 = fade * 0.62F * ringAlphaJitter[sNext];
+            float lift0 = lift + margin * 0.16F * ringLiftJitter[s];
+            float lift1 = lift + margin * 0.16F * ringLiftJitter[sNext];
 
             float in0x = (float) (x + Math.cos(a0) * inner * f0);
             float in0z = (float) (z + Math.sin(a0) * inner * f0);
@@ -342,16 +500,16 @@ public class BurstParticle extends Particle {
 
             int lightIn0 = lightAt(in0x, deck, in0z);
             int lightIn1 = lightAt(in1x, deck, in1z);
-            int lightOut0 = lightAt(ou0x, deck + lift, ou0z);
-            int lightOut1 = lightAt(ou1x, deck + lift, ou1z);
+            int lightOut0 = lightAt(ou0x, deck + lift0, ou0z);
+            int lightOut1 = lightAt(ou1x, deck + lift1, ou1z);
 
             float u0 = NOISE_U0 + (NOISE_U1 - NOISE_U0) * frac(s * 0.37F);
             float u1 = NOISE_U0 + (NOISE_U1 - NOISE_U0) * frac(sNext * 0.37F);
 
             float ia0 = (float) (in0x - cam.x), ib0 = (float) (deck + 0.04F - cam.y), ic0 = (float) (in0z - cam.z);
             float ia1 = (float) (in1x - cam.x), ib1 = (float) (deck + 0.04F - cam.y), ic1 = (float) (in1z - cam.z);
-            float oa0 = (float) (ou0x - cam.x), ob0 = (float) (deck + lift - cam.y), oc0 = (float) (ou0z - cam.z);
-            float oa1 = (float) (ou1x - cam.x), ob1 = (float) (deck + lift - cam.y), oc1 = (float) (ou1z - cam.z);
+            float oa0 = (float) (ou0x - cam.x), ob0 = (float) (deck + lift0 - cam.y), oc0 = (float) (ou0z - cam.z);
+            float oa1 = (float) (ou1x - cam.x), ob1 = (float) (deck + lift1 - cam.y), oc1 = (float) (ou1z - cam.z);
 
             quad2(buf,
                     ia0, ib0, ic0, u0, NOISE_V0, alpha0, lightIn0,
@@ -363,7 +521,7 @@ public class BurstParticle extends Particle {
     }
 
     private void renderShards(VertexConsumer buf, Vec3 cam, float ageF) {
-        float fade = ageF > LIFE - 14.0F ? clamp01((LIFE - ageF) / 14.0F) : 1.0F;
+        float fade = ageF > SHARD_LIFE - 14.0F ? clamp01((SHARD_LIFE - ageF) / 14.0F) : 1.0F;
         float partial = frac(ageF);
         float lx = 0.45F;
         float ly = 0.85F;
@@ -377,6 +535,10 @@ public class BurstParticle extends Particle {
             double px = shard.xo + (shard.x - shard.xo) * partial;
             double py = shard.yo + (shard.y - shard.yo) * partial;
             double pz = shard.zo + (shard.z - shard.zo) * partial;
+
+            if (ageF > 2.0F) {
+                renderShardTrail(buf, cam, shard, px, py, pz, fade);
+            }
 
             float angle = (float) (shard.phase + shard.spin * partial);
             rotateAxis(exScratch, 1.0F, 0.0F, 0.0F, shard.ax, shard.ay, shard.az, angle);
@@ -428,6 +590,82 @@ public class BurstParticle extends Particle {
         }
     }
 
+    private void renderShardTrail(VertexConsumer buf, Vec3 cam, Shard shard,
+            double px, double py, double pz, float fade) {
+        double speedSq = shard.vx * shard.vx + shard.vy * shard.vy + shard.vz * shard.vz;
+        if (speedSq < 0.20D) {
+            return;
+        }
+        float r = shard.hot ? 0.34F : 0.26F;
+        float g = shard.hot ? 0.25F : 0.25F;
+        float b = shard.hot ? 0.19F : 0.24F;
+        int light = lightAt(px, py, pz);
+        float a0 = 0.15F * fade;
+        float a1 = 0.08F * fade;
+        trailSegment(buf, cam, shard.hx0, shard.hy0, shard.hz0, px, py, pz,
+                shard.size * 0.30F, shard.size * 0.55F, a1, a0, r, g, b, light);
+        trailSegment(buf, cam, shard.hx1, shard.hy1, shard.hz1, shard.hx0, shard.hy0, shard.hz0,
+                shard.size * 0.18F, shard.size * 0.34F, a1 * 0.5F, a1, r, g, b, light);
+    }
+
+    private void trailSegment(VertexConsumer buf, Vec3 cam,
+            double x0, double y0, double z0, double x1, double y1, double z1,
+            float w0, float w1, float a0, float a1,
+            float r, float g, float b, int light) {
+        if (a0 <= 0.004F && a1 <= 0.004F) {
+            return;
+        }
+        float dx = (float) (x1 - x0);
+        float dy = (float) (y1 - y0);
+        float dz = (float) (z1 - z0);
+        float len = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (len < 1.0E-3F) {
+            return;
+        }
+        dx /= len;
+        dy /= len;
+        dz /= len;
+
+        float mx = (float) ((x0 + x1) * 0.5D - cam.x);
+        float my = (float) ((y0 + y1) * 0.5D - cam.y);
+        float mz = (float) ((z0 + z1) * 0.5D - cam.z);
+        float viewLen = (float) Math.sqrt(mx * mx + my * my + mz * mz);
+        if (viewLen < 1.0E-4F) {
+            return;
+        }
+        float vx = -mx / viewLen;
+        float vy = -my / viewLen;
+        float vz = -mz / viewLen;
+
+        float sx = dy * vz - dz * vy;
+        float sy = dz * vx - dx * vz;
+        float sz = dx * vy - dy * vx;
+        float sideLen = (float) Math.sqrt(sx * sx + sy * sy + sz * sz);
+        if (sideLen < 1.0E-4F) {
+            sx = 1.0F;
+            sy = 0.0F;
+            sz = 0.0F;
+            sideLen = 1.0F;
+        }
+        sx /= sideLen;
+        sy /= sideLen;
+        sz /= sideLen;
+
+        float ax = (float) (x0 - cam.x);
+        float ay = (float) (y0 - cam.y);
+        float az = (float) (z0 - cam.z);
+        float bx = (float) (x1 - cam.x);
+        float by = (float) (y1 - cam.y);
+        float bz = (float) (z1 - cam.z);
+
+        quad2(buf,
+                ax - sx * w0, ay - sy * w0, az - sz * w0, TRAIL_U0, TRAIL_V0, a0, light,
+                ax + sx * w0, ay + sy * w0, az + sz * w0, TRAIL_U0, TRAIL_V1, a0, light,
+                bx + sx * w1, by + sy * w1, bz + sz * w1, TRAIL_U1, TRAIL_V1, a1, light,
+                bx - sx * w1, by - sy * w1, bz - sz * w1, TRAIL_U1, TRAIL_V0, a1, light,
+                r, g, b, 0.8F);
+    }
+
     private final float[] shardScratch = new float[3];
 
     private float[] shardCorner(Shard shard, int k, double px, double py, double pz, float size) {
@@ -472,9 +710,41 @@ public class BurstParticle extends Particle {
         }
     }
 
+    private static final class Dust {
+        final double x, y, z;
+        final float driftX, driftZ;
+        final float rise;
+        final float delay;
+        final float life;
+        final float baseSize;
+        final float grow;
+        final float spin;
+        final float spinSpeed;
+        final float shade;
+
+        Dust(RandomSource rnd, double cx, double baseY, double cz,
+                float halfWidth, float halfHeight, float radius) {
+            this.x = cx + (rnd.nextDouble() - 0.5D) * halfWidth * 1.7D;
+            this.y = baseY + rnd.nextDouble() * halfHeight * 2.0D;
+            this.z = cz + (rnd.nextDouble() - 0.5D) * halfWidth * 1.7D;
+            this.driftX = (float) ((rnd.nextDouble() - 0.5D) * 0.030D);
+            this.driftZ = (float) ((rnd.nextDouble() - 0.5D) * 0.030D);
+            this.rise = 0.030F + rnd.nextFloat() * 0.050F;
+            this.delay = 1.0F + rnd.nextFloat() * 9.0F;
+            this.life = 34.0F + rnd.nextFloat() * 18.0F;
+            this.baseSize = 0.45F + rnd.nextFloat() * 0.85F + radius * 0.14F;
+            this.grow = 0.025F + rnd.nextFloat() * 0.035F;
+            this.spin = rnd.nextFloat() * TWO_PI;
+            this.spinSpeed = (rnd.nextFloat() - 0.5F) * 0.07F;
+            this.shade = rnd.nextFloat();
+        }
+    }
+
     private static final class Shard {
         double x, y, z;
         double xo, yo, zo;
+        double hx0, hy0, hz0;
+        double hx1, hy1, hz1;
         double vx, vy, vz;
         final float[] polyX;
         final float[] polyY;
@@ -510,6 +780,12 @@ public class BurstParticle extends Particle {
             this.xo = this.x;
             this.yo = this.y;
             this.zo = this.z;
+            this.hx0 = this.x;
+            this.hy0 = this.y;
+            this.hz0 = this.z;
+            this.hx1 = this.x;
+            this.hy1 = this.y;
+            this.hz1 = this.z;
             double speed = (2.2D + rnd.nextDouble() * 4.4D) * speedScale;
             this.vx = dx * speed;
             this.vy = Math.abs(dy) * speed * 0.7D + (0.6D + rnd.nextDouble() * 2.6D) * speedScale;
