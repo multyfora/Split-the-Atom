@@ -3,15 +3,11 @@ package net.multyfora.sta.centrifuge;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 
-
-import com.simibubi.create.content.kinetics.base.KineticBlockEntityRenderer;
-import dev.engine_room.flywheel.lib.model.baked.PartialModel;
-import net.createmod.catnip.render.CachedBuffers;
-import net.createmod.catnip.render.SuperByteBuffer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
@@ -21,9 +17,10 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
-public class BasicCentrifugeRenderer extends KineticBlockEntityRenderer<BasicCentrifugeBlockEntity> {
+public class BasicCentrifugeRenderer implements BlockEntityRenderer<BasicCentrifugeBlockEntity> {
 
-    public static final PartialModel BASIN_MODEL = PartialModel.of(ResourceLocation.fromNamespaceAndPath("sta", "block/basic_centrifuge_basin"));
+    public static final ModelResourceLocation BASIN_MODEL = ModelResourceLocation.standalone(
+            ResourceLocation.fromNamespaceAndPath("sta", "block/basic_centrifuge_basin"));
     public static final ModelResourceLocation LID_MODEL = ModelResourceLocation.standalone(
             ResourceLocation.fromNamespaceAndPath("sta", "block/basic_centrifuge_lid"));
 
@@ -33,12 +30,10 @@ public class BasicCentrifugeRenderer extends KineticBlockEntityRenderer<BasicCen
     private static final double HINGE_Z = 15.1D / 16.0D;
 
     public BasicCentrifugeRenderer(BlockEntityRendererProvider.Context context) {
-        super(context);
     }
 
-
     @Override
-    public void renderSafe(BasicCentrifugeBlockEntity blockEntity, float partialTick, PoseStack poseStack,
+    public void render(BasicCentrifugeBlockEntity blockEntity, float partialTick, PoseStack poseStack,
             MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
         Minecraft minecraft = Minecraft.getInstance();
         BlockState state = blockEntity.getBlockState();
@@ -49,11 +44,9 @@ public class BasicCentrifugeRenderer extends KineticBlockEntityRenderer<BasicCen
         poseStack.translate(0.5D, 0.5D, 0.5D);
         poseStack.mulPose(Axis.YP.rotationDegrees(blockEntity.renderAngle(partialTick)));
         poseStack.translate(-0.5D, -0.5D, -0.5D);
+        renderModel(minecraft, BASIN_MODEL, state, poseStack, bufferSource, renderType, random, packedLight,
+                packedOverlay);
         poseStack.popPose();
-
-        SuperByteBuffer cog = CachedBuffers.partialFacing(BASIN_MODEL, state);
-        RenderType type = getRenderType(blockEntity, state);
-        renderRotatingBuffer(blockEntity, cog, poseStack, bufferSource.getBuffer(type), packedLight);
 
         float lidAngle = OPEN_ANGLE * blockEntity.lidProgress(partialTick);
         poseStack.pushPose();
@@ -80,5 +73,4 @@ public class BasicCentrifugeRenderer extends KineticBlockEntityRenderer<BasicCen
             vertexConsumer.putBulkData(pose, quad, 1.0F, 1.0F, 1.0F, 1.0F, packedLight, packedOverlay);
         }
     }
-
 }
