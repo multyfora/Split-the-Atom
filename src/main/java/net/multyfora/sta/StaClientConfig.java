@@ -31,7 +31,6 @@ public final class StaClientConfig {
     public static final ModConfigSpec.EnumValue<Quality> QUALITY;
     public static final ModConfigSpec.BooleanValue CAMERA_SHAKE;
     public static final ModConfigSpec.BooleanValue SHADERS;
-    public static final ModConfigSpec.BooleanValue LEGACY_STEAM_RENDERING;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -39,7 +38,7 @@ public final class StaClientConfig {
                 .push("visuals");
 
         QUALITY = builder
-                .comment("Visual quality preset for high-pressure steam plumes and vessel explosions (LOW, MEDIUM, HIGH, CINEMATIC).")
+                .comment("Visual quality preset for high-pressure steam plumes and vessel explosions (LOW, MEDIUM, HIGH, CINEMATIC). LOW falls back to the original simple steam rendering.")
                 .defineEnum("quality", Quality.CINEMATIC);
 
         CAMERA_SHAKE = builder
@@ -49,10 +48,6 @@ public final class StaClientConfig {
         SHADERS = builder
                 .comment("Enable custom volumetric & soft-particle shaders when no external shader pack (Iris/Oculus) is active.")
                 .define("shaders", true);
-
-        LEGACY_STEAM_RENDERING = builder
-                .comment("Render steam jets and tank explosions with the original simple particle effects instead of the new volumetric ones.")
-                .define("legacySteamRendering", false);
 
         builder.pop();
         SPEC = builder.build();
@@ -86,10 +81,6 @@ public final class StaClientConfig {
     }
 
     public static boolean legacySteamRendering() {
-        try {
-            return LEGACY_STEAM_RENDERING.get();
-        } catch (IllegalStateException e) {
-            return false;
-        }
+        return quality() == Quality.LOW;
     }
 }
