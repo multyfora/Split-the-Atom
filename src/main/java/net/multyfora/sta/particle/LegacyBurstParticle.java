@@ -250,7 +250,7 @@ public class LegacyBurstParticle extends Particle {
     private void renderCloud(VertexConsumer buf, Vec3 cam, float ageF) {
         int frame = Math.min(BurstDraw.FRAME_COUNT - 1, (int) (ageF / CLOUD_FRAME_TICKS));
         float sequence = clamp01(ageF / (BurstDraw.FRAME_COUNT * (float) CLOUD_FRAME_TICKS));
-        float alpha = clamp01(ageF / 2.0F) * pow(1.0F - sequence, 1.1F) * 0.92F;
+        float alpha = clamp01(ageF / 2.0F) * pow(1.0F - sequence, 1.1F) * 0.96F;
         if (alpha <= 0.004F) {
             return;
         }
@@ -288,7 +288,7 @@ public class LegacyBurstParticle extends Particle {
         float uz = rx * dy - ry * dx;
 
         float grow = 0.85F + 0.50F * ease(sequence, 1.6F);
-        float size = ((halfWidth + halfHeight) * 0.5F + radius * 0.5F) * grow;
+        float size = ((halfWidth + halfHeight) * 0.5F + radius * 0.5F) * grow * 1.2F;
         if (size <= 0.01F) {
             return;
         }
