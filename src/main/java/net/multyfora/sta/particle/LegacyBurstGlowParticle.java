@@ -3,6 +3,7 @@ package net.multyfora.sta.particle;
 import static net.multyfora.sta.particle.BurstDraw.clamp01;
 import static net.multyfora.sta.particle.BurstDraw.ease;
 import static net.multyfora.sta.particle.BurstDraw.frac;
+import static net.multyfora.sta.particle.BurstDraw.frameV;
 import static net.multyfora.sta.particle.BurstDraw.lerp;
 import static net.multyfora.sta.particle.BurstDraw.pow;
 import static net.multyfora.sta.particle.BurstDraw.quad2;
@@ -39,15 +40,16 @@ public class LegacyBurstGlowParticle extends Particle {
 
     private static final float GLOW_U0 = 0.52F;
     private static final float GLOW_U1 = 0.98F;
-    private static final float GLOW_V0 = 0.02F;
-    private static final float GLOW_V1 = 0.48F;
+    private static final int STATIC_FRAME = 3;
+    private static final float GLOW_V0 = frameV(0.02F, STATIC_FRAME);
+    private static final float GLOW_V1 = frameV(0.48F, STATIC_FRAME);
     private static final float STREAK_U0 = 0.52F;
     private static final float STREAK_U1 = 0.98F;
-    private static final float STREAK_V0 = 0.52F;
-    private static final float STREAK_V1 = 0.98F;
+    private static final float STREAK_V0 = frameV(0.52F, STATIC_FRAME);
+    private static final float STREAK_V1 = frameV(0.98F, STATIC_FRAME);
     private static final float NOISE_U1 = 0.5F;
-    private static final float NOISE_V0 = 0.52F;
-    private static final float NOISE_V1 = 0.98F;
+    private static final float NOISE_V0 = frameV(0.52F, STATIC_FRAME);
+    private static final float NOISE_V1 = frameV(0.98F, STATIC_FRAME);
 
     private final float radius;
     private final float deckY;

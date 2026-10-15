@@ -8,6 +8,8 @@ import net.neoforged.api.distmarker.OnlyIn;
 @OnlyIn(Dist.CLIENT)
 final class BurstDraw {
 
+    static final int FRAME_COUNT = 7;
+
     static final float WHITE_U = 0.375F;
     static final float WHITE_V = 0.125F;
 
@@ -32,6 +34,10 @@ final class BurstDraw {
     static final int MODE_THROAT = 3;
 
     private BurstDraw() {
+    }
+
+    static float frameV(float localV, int frame) {
+        return (frame + localV) / FRAME_COUNT;
     }
 
     static void flipbookPuff(VertexConsumer buf,

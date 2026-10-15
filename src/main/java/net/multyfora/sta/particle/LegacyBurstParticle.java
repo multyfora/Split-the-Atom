@@ -3,11 +3,11 @@ package net.multyfora.sta.particle;
 import static net.multyfora.sta.particle.BurstDraw.clamp01;
 import static net.multyfora.sta.particle.BurstDraw.ease;
 import static net.multyfora.sta.particle.BurstDraw.frac;
+import static net.multyfora.sta.particle.BurstDraw.frameV;
 import static net.multyfora.sta.particle.BurstDraw.lerp;
 import static net.multyfora.sta.particle.BurstDraw.pow;
 import static net.multyfora.sta.particle.BurstDraw.quad2;
-import static net.multyfora.sta.particle.BurstDraw.softPuff;
-import static net.multyfora.sta.particle.BurstDraw.tri;
+import static net.multyfora.sta.particle.BurstDraw.triUv;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -55,19 +55,22 @@ public class LegacyBurstParticle extends Particle {
     private static final float SHELL_FILL_ALPHA = 0.05F;
     private static final float SHELL_BACK_ALPHA = 0.45F;
 
+    private static final int STATIC_FRAME = 3;
+    private static final int CLOUD_FRAME_TICKS = 2;
+    private static final float CLOUD_HALF = 0.0675F;
+
     private static final float NOISE_U0 = 0.0F;
     private static final float NOISE_U1 = 0.5F;
-    private static final float NOISE_V0 = 0.52F;
-    private static final float NOISE_V1 = 0.98F;
+    private static final float NOISE_V0 = frameV(0.52F, 0);
+    private static final float NOISE_V1 = frameV(0.98F, 0);
     private static final float PUFF_UC = 0.75F;
     private static final float PUFF_VC = 0.25F;
-    private static final float PUFF_HU = 0.20F;
-    private static final float PUFF_HV = 0.20F;
-
     private static final float TRAIL_U0 = 0.67F;
     private static final float TRAIL_U1 = 0.83F;
-    private static final float TRAIL_V0 = 0.14F;
-    private static final float TRAIL_V1 = 0.36F;
+    private static final float TRAIL_V0 = frameV(0.14F, STATIC_FRAME);
+    private static final float TRAIL_V1 = frameV(0.36F, STATIC_FRAME);
+    private static final float WHITE_U = 0.25F;
+    private static final float WHITE_V = frameV(0.25F, STATIC_FRAME);
 
     private final float radius;
     private final float halfWidth;
@@ -82,7 +85,6 @@ public class LegacyBurstParticle extends Particle {
     private final float[] ringLiftJitter = new float[RING_SEGMENTS];
     private final float[] waveJitter = new float[WAVE_SEGMENTS];
     private final List<Shard> shards;
-    private final List<Dust> dusts;
 
     private final float[] exScratch = new float[3];
     private final float[] eyScratch = new float[3];
@@ -121,13 +123,6 @@ public class LegacyBurstParticle extends Particle {
             shardList.add(new Shard(random, cx, cy, cz, radius));
         }
         this.shards = shardList;
-
-        int dustCount = Math.min(20, 10 + Math.round(radius * 1.6F));
-        List<Dust> dustList = new ArrayList<>(dustCount);
-        for (int i = 0; i < dustCount; i++) {
-            dustList.add(new Dust(random, x, y, z, halfWidth, halfHeight, radius));
-        }
-        this.dusts = dustList;
     }
 
     @Override
@@ -188,7 +183,7 @@ public class LegacyBurstParticle extends Particle {
         Vec3 cam = camera.getPosition();
         float ageF = age + partialTicks;
 
-        renderDust(buffer, cam, ageF);
+        renderCloud(buffer, cam, ageF);
         if (ageF < SHARD_LIFE) {
             renderShards(buffer, cam, ageF);
         }
@@ -252,40 +247,17 @@ public class LegacyBurstParticle extends Particle {
         }
     }
 
-    private void renderDust(VertexConsumer buf, Vec3 cam, float ageF) {
-        for (Dust dust : dusts) {
-            float local = ageF - dust.delay;
-            if (local <= 0.0F || local >= dust.life) {
-                continue;
-            }
-            float u = clamp01(local / dust.life);
-            float alpha = clamp01(local / 5.0F) * pow(1.0F - u, 1.5F) * 0.34F;
-            if (alpha <= 0.004F) {
-                continue;
-            }
-            double px = dust.x + dust.driftX * local;
-            double py = dust.y + dust.rise * local;
-            double pz = dust.z + dust.driftZ * local;
-            float size = dust.baseSize + dust.grow * local;
-            float heat = clamp01(1.0F - local / 14.0F);
-            float shadeMul = 0.85F + 0.15F * dust.shade;
-            float r = lerp(0.52F, 0.88F, heat) * shadeMul;
-            float g = lerp(0.48F, 0.86F, heat) * shadeMul;
-            float b = lerp(0.44F, 0.84F, heat) * shadeMul;
-            int light = lightAt(px, py, pz);
-            billboardNoise(buf, cam, px, py, pz, size, dust.spin + dust.spinSpeed * local,
-                    alpha, r, g, b, light);
-        }
-    }
-
-    private void billboardNoise(VertexConsumer buf, Vec3 cam, double wx, double wy, double wz,
-            float size, float angle, float alpha, float r, float g, float b, int light) {
-        if (alpha <= 0.004F || size <= 0.01F) {
+    private void renderCloud(VertexConsumer buf, Vec3 cam, float ageF) {
+        int frame = Math.min(BurstDraw.FRAME_COUNT - 1, (int) (ageF / CLOUD_FRAME_TICKS));
+        float sequence = clamp01(ageF / (BurstDraw.FRAME_COUNT * (float) CLOUD_FRAME_TICKS));
+        float alpha = clamp01(ageF / 2.0F) * pow(1.0F - sequence, 1.1F) * 0.92F;
+        if (alpha <= 0.004F) {
             return;
         }
-        float cx = (float) (wx - cam.x);
-        float cy = (float) (wy - cam.y);
-        float cz = (float) (wz - cam.z);
+
+        float cx = (float) (x - cam.x);
+        float cy = (float) (y + halfHeight - cam.y);
+        float cz = (float) (z - cam.z);
         float centreLen = (float) Math.sqrt(cx * cx + cy * cy + cz * cz);
         float dx;
         float dy;
@@ -315,8 +287,54 @@ public class LegacyBurstParticle extends Particle {
         float uy = rz * dx - rx * dz;
         float uz = rx * dy - ry * dx;
 
-        softPuff(buf, cx, cy, cz, rx, ry, rz, ux, uy, uz, size, angle,
-                PUFF_UC, PUFF_VC, PUFF_HU, PUFF_HV, 9, alpha, r, g, b, light);
+        float grow = 0.85F + 0.50F * ease(sequence, 1.6F);
+        float size = ((halfWidth + halfHeight) * 0.5F + radius * 0.5F) * grow;
+        if (size <= 0.01F) {
+            return;
+        }
+
+        float u0 = PUFF_UC - CLOUD_HALF;
+        float u1 = PUFF_UC + CLOUD_HALF;
+        float v0 = frameV(PUFF_VC - CLOUD_HALF, frame);
+        float v1 = frameV(PUFF_VC + CLOUD_HALF, frame);
+
+        float blx = cx - rx * size - ux * size;
+        float bly = cy - ry * size - uy * size;
+        float blz = cz - rz * size - uz * size;
+        float brx = cx + rx * size - ux * size;
+        float bry = cy + ry * size - uy * size;
+        float brz = cz + rz * size - uz * size;
+        float trx = cx + rx * size + ux * size;
+        float tryy = cy + ry * size + uy * size;
+        float trz = cz + rz * size + uz * size;
+        float tlx = cx - rx * size + ux * size;
+        float tly = cy - ry * size + uy * size;
+        float tlz = cz - rz * size + uz * size;
+
+        float r = lerp(1.0F, 0.88F, sequence);
+        float g = lerp(0.97F, 0.93F, sequence);
+        float b = lerp(0.90F, 1.0F, sequence);
+        int light = lightAt(x, y + halfHeight, z);
+
+        quad2(buf,
+                blx, bly, blz, u0, v1, alpha, light,
+                brx, bry, brz, u1, v1, alpha, light,
+                trx, tryy, trz, u1, v0, alpha, light,
+                tlx, tly, tlz, u0, v0, alpha, light,
+                r, g, b, 0.9F);
+    }
+
+    private static void tri(VertexConsumer buf,
+            float ax, float ay, float az,
+            float bx, float by, float bz,
+            float cx, float cy, float cz,
+            float r, float g, float b,
+            float a0, float a1, float a2,
+            int l0, int l1, int l2) {
+        triUv(buf, ax, ay, az, WHITE_U, WHITE_V, a0, l0,
+                bx, by, bz, WHITE_U, WHITE_V, a1, l1,
+                cx, cy, cz, WHITE_U, WHITE_V, a2, l2,
+                r, g, b);
     }
 
     private void renderShell(VertexConsumer buf, Vec3 cam, float ageF) {
@@ -707,36 +725,6 @@ public class LegacyBurstParticle extends Particle {
         public Particle createParticle(BurstParticleOptions options, ClientLevel level, double x, double y, double z,
                 double xd, double yd, double zd) {
             return new LegacyBurstParticle(level, x, y, z, options);
-        }
-    }
-
-    private static final class Dust {
-        final double x, y, z;
-        final float driftX, driftZ;
-        final float rise;
-        final float delay;
-        final float life;
-        final float baseSize;
-        final float grow;
-        final float spin;
-        final float spinSpeed;
-        final float shade;
-
-        Dust(RandomSource rnd, double cx, double baseY, double cz,
-                float halfWidth, float halfHeight, float radius) {
-            this.x = cx + (rnd.nextDouble() - 0.5D) * halfWidth * 1.7D;
-            this.y = baseY + rnd.nextDouble() * halfHeight * 2.0D;
-            this.z = cz + (rnd.nextDouble() - 0.5D) * halfWidth * 1.7D;
-            this.driftX = (float) ((rnd.nextDouble() - 0.5D) * 0.030D);
-            this.driftZ = (float) ((rnd.nextDouble() - 0.5D) * 0.030D);
-            this.rise = 0.030F + rnd.nextFloat() * 0.050F;
-            this.delay = 1.0F + rnd.nextFloat() * 9.0F;
-            this.life = 34.0F + rnd.nextFloat() * 18.0F;
-            this.baseSize = 0.45F + rnd.nextFloat() * 0.85F + radius * 0.14F;
-            this.grow = 0.025F + rnd.nextFloat() * 0.035F;
-            this.spin = rnd.nextFloat() * TWO_PI;
-            this.spinSpeed = (rnd.nextFloat() - 0.5F) * 0.07F;
-            this.shade = rnd.nextFloat();
         }
     }
 
