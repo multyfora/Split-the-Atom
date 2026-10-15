@@ -23,20 +23,22 @@ public class RisingSteamParticle extends TextureSheetParticle {
             SpriteSet sprites) {
         super(level, x, y, z, 0.0D, 0.0D, 0.0D);
         this.sprites = sprites;
-        this.xd = xd + (level.random.nextDouble() - 0.5D) * 0.012D;
+        this.xd = xd + (level.random.nextDouble() - 0.5D) * 0.016D;
         this.yd = yd + LIFT;
-        this.zd = zd + (level.random.nextDouble() - 0.5D) * 0.012D;
-        this.quadSize = 0.10F + level.random.nextFloat() * 0.10F;
+        this.zd = zd + (level.random.nextDouble() - 0.5D) * 0.016D;
+        this.quadSize = 0.13F + level.random.nextFloat() * 0.12F;
         this.gravity = GRAVITY;
-        this.friction = 0.93F;
-        this.lifetime = 26 + level.random.nextInt(16);
+        this.friction = 0.94F;
+        this.lifetime = 30 + level.random.nextInt(18);
         this.roll = level.random.nextFloat() * 6.2832F;
         this.oRoll = this.roll;
-        float shade = 0.86F + level.random.nextFloat() * 0.10F;
+        float sunAngle = level.getSunAngle(0.0F);
+        float daylight = Math.max(0.38F, Math.min(1.0F, (float) Math.cos(sunAngle) * 0.65F + 0.65F));
+        float shade = (0.86F + level.random.nextFloat() * 0.10F) * daylight;
         this.rCol = shade;
-        this.gCol = shade + 0.02F;
+        this.gCol = Math.min(1.0F, shade + 0.02F);
         this.bCol = Math.min(1.0F, shade + 0.06F);
-        this.setAlpha(0.26F + level.random.nextFloat() * 0.22F);
+        this.setAlpha(0.28F + level.random.nextFloat() * 0.22F);
         this.pickSprite(sprites);
     }
 

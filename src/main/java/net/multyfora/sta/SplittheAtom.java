@@ -54,6 +54,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
@@ -183,8 +184,9 @@ public class SplittheAtom {
         modEventBus.addListener(SplittheAtom::onModelBake);
         modEventBus.addListener(SplittheAtom::onRegisterAdditionalModels);
         modEventBus.addListener(SplittheAtom::onRegisterClientExtensions);
+        modContainer.registerConfig(ModConfig.Type.CLIENT, StaClientConfig.SPEC);
         if (FMLEnvironment.dist.isClient()) {
-            modEventBus.addListener(StaParticleRegistration::register);
+            StaParticleRegistration.registerClientHooks(modEventBus);
             modEventBus.addListener(SmallTurbineVisual::onClientSetup);
         }
 

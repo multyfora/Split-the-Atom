@@ -78,6 +78,7 @@ public class ReinforcedTankBlockEntity extends FluidTankBlockEntity {
     private int ventCooldown;
     private double ventRemainder;
     private int jetCooldown;
+    private int precursorCooldown;
     private int pipeBurstCooldown;
     private int ventPhase;
     private int knownTotal;
@@ -468,15 +469,28 @@ public class ReinforcedTankBlockEntity extends FluidTankBlockEntity {
         double x = pos.getX() + 0.5D + face.getStepX() * 0.51D;
         double y = pos.getY() + 0.5D + face.getStepY() * 0.51D;
         double z = pos.getZ() + 0.5D + face.getStepZ() * 0.51D;
-        double reach = plumeReach(getPressure());
-        double across = Mth.clamp((getPressure() - HeatTuning.STEAM_JET_PRESSURE)
+        double currentPressure = getPressure();
+        double reach = plumeReach(currentPressure);
+        double across = Mth.clamp((currentPressure - HeatTuning.STEAM_JET_PRESSURE)
                 / (HeatTuning.TANK_MAX_PRESSURE - HeatTuning.STEAM_JET_PRESSURE), 0.0D, 1.0D);
         double size = HeatTuning.STEAM_JET_SIZE_MIN
                 + (HeatTuning.STEAM_JET_SIZE_MAX - HeatTuning.STEAM_JET_SIZE_MIN) * Math.sqrt(across);
-        level.sendParticles(new SteamJetOptions((float) reach, (float) size, face.get3DDataValue()),
+        level.sendParticles(new SteamJetOptions(
+                        (float) reach,
+                        (float) size,
+                        face.get3DDataValue(),
+                        (float) currentPressure,
+                        (float) getTemperature(),
+                        (float) mouth.driveSpeed()),
                 x, y, z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
-        level.playSound(null, x, y, z, SoundEvents.LAVA_EXTINGUISH, SoundSource.BLOCKS,
-                0.6F * (0.7F + 0.3F * (float) size), 1.45F + level.random.nextFloat() * 0.25F);
+        float pNorm = (float) across;
+        float pitch = 1.15F + 0.65F * (float) Math.pow(pNorm, 0.6D) + (level.random.nextFloat() - 0.5F) * 0.14F;
+        float vol = (0.38F + 0.62F * (float) Math.sqrt(pNorm)) * (0.75F + 0.25F * (float) size);
+        level.playSound(null, x, y, z, SoundEvents.LAVA_EXTINGUISH, SoundSource.BLOCKS, vol, pitch);
+        if (pNorm > 0.35F) {
+            level.playSound(null, x, y, z, SoundEvents.BREEZE_IDLE_AIR, SoundSource.BLOCKS,
+                    vol * 0.55F * pNorm, 0.55F + 0.35F * pNorm);
+        }
     }
 
     private record Mouth(BlockPos pos, Direction face, double driveSpeed) {
@@ -755,11 +769,20 @@ public class ReinforcedTankBlockEntity extends FluidTankBlockEntity {
             PipePressure.burst(level, seed[0], HeatTuning.PIPE_SCAN_BUDGET);
         }
 
-        BurstGlowOptions glowOptions = new BurstGlowOptions(radius, height);
+        ReinforcedFluidTank inv = vesselInventory();
+        float steamRatio = 0.75F;
+        float liquidRatio = 0.25F;
+        if (inv != null && inv.getCapacity() > 0) {
+            steamRatio = Mth.clamp((float) inv.getSteamAmount() / (float) inv.getCapacity(), 0.15F, 1.0F);
+            liquidRatio = Mth.clamp((float) inv.getFluidAmount() / (float) inv.getCapacity(), 0.0F, 1.0F);
+        }
+        float tempK = (float) getTemperature();
+
+        BurstGlowOptions glowOptions = new BurstGlowOptions(radius, height, width, tempK, steamRatio);
         level.explode(null, Explosion.getDefaultDamageSource(level, null), null,
                 centreX, centreY, centreZ, radius, false, Level.ExplosionInteraction.NONE,
                 glowOptions, glowOptions, SoundEvents.GENERIC_EXPLODE);
-        level.sendParticles(new BurstParticleOptions(radius, width, height),
+        level.sendParticles(new BurstParticleOptions(radius, width, height, tempK, steamRatio, liquidRatio),
                 centreX, worldPosition.getY() + 0.5D, centreZ, 1, 0.0D, 0.0D, 0.0D, 0.0D);
         level.sendParticles(ParticleTypes.CLOUD, centreX, centreY, centreZ,
                 HeatTuning.TANK_BURST_CLOUD_PARTICLES, spreadX, spreadY, spreadZ, 0.02D);
@@ -768,9 +791,11 @@ public class ReinforcedTankBlockEntity extends FluidTankBlockEntity {
         level.sendParticles(ParticleTypes.LARGE_SMOKE, centreX, centreY, centreZ,
                 HeatTuning.TANK_BURST_SMOKE_PARTICLES, spreadX, spreadY, spreadZ, 0.02D);
         level.playSound(null, centreX, centreY, centreZ, SoundEvents.LAVA_EXTINGUISH, SoundSource.BLOCKS,
-                2.0F, 0.6F);
+                2.4F, 0.55F);
         level.playSound(null, centreX, centreY, centreZ, SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.BLOCKS,
-                1.0F, 0.7F);
+                1.4F, 0.65F);
+        level.playSound(null, centreX, centreY, centreZ, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS,
+                2.2F, 0.52F);
 
         for (BlockPos pos : doomed) {
             if (level.getBlockState(pos).getBlock() instanceof ReinforcedTankBlock) {
@@ -903,8 +928,59 @@ public class ReinforcedTankBlockEntity extends FluidTankBlockEntity {
         }
         tickCondensation(level);
         ventIntoOpenEnds(level);
+        tickPrecursorLeaks(level);
         burstWeakPipes(level);
         syncIfTemperatureMoved();
+    }
+
+    private void tickPrecursorLeaks(ServerLevel level) {
+        double dangerThreshold = HeatTuning.TANK_MAX_PRESSURE * 0.9D;
+        double currentPressure = getPressure();
+        if (currentPressure < dangerThreshold) {
+            precursorCooldown = 0;
+            return;
+        }
+        if (++precursorCooldown < HeatTuning.STEAM_JET_INTERVAL) {
+            return;
+        }
+        precursorCooldown = 0;
+        double strain = Mth.clamp((currentPressure - dangerThreshold)
+                / (HeatTuning.TANK_MAX_PRESSURE - dangerThreshold), 0.0D, 1.0D);
+        int width = Math.max(1, getWidth());
+        int height = Math.max(1, getHeight());
+        long vesselSeed = worldPosition.asLong();
+        int seamCount = strain > 0.55D ? 2 : 1;
+        Direction[] horiz = {Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
+        for (int s = 0; s < seamCount; s++) {
+            int hash = (int) (vesselSeed ^ (s * 0x9E3779B9L));
+            Direction face = horiz[Math.floorMod(hash, horiz.length)];
+            double seamY = worldPosition.getY() + Math.min(height - 0.15D,
+                    Math.max(0.25D, Math.floorMod(hash >> 3, Math.max(1, height)) + 0.02D));
+            double along = (Math.floorMod(hash >> 7, 100) / 100.0D) * (width - 0.3D) + 0.15D;
+            double lx;
+            double lz;
+            if (face.getAxis() == Direction.Axis.X) {
+                lx = worldPosition.getX() + (face.getStepX() > 0 ? width + 0.02D : -0.02D);
+                lz = worldPosition.getZ() + along;
+            } else {
+                lx = worldPosition.getX() + along;
+                lz = worldPosition.getZ() + (face.getStepZ() > 0 ? width + 0.02D : -0.02D);
+            }
+            float leakReach = (float) (0.75D + 1.35D * strain);
+            float leakSize = (float) (0.24D + 0.28D * strain);
+            level.sendParticles(new SteamJetOptions(
+                            leakReach,
+                            leakSize,
+                            face.get3DDataValue(),
+                            (float) currentPressure,
+                            (float) getTemperature(),
+                            -1.0F),
+                    lx, seamY, lz, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+            if (s == 0 && level.random.nextFloat() < 0.45F + 0.45F * (float) strain) {
+                level.playSound(null, lx, seamY, lz, SoundEvents.LAVA_EXTINGUISH, SoundSource.BLOCKS,
+                        0.18F + 0.25F * (float) strain, 1.75F + level.random.nextFloat() * 0.25F);
+            }
+        }
     }
 
     private void burstWeakPipes(ServerLevel level) {

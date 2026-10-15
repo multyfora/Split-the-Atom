@@ -18,10 +18,10 @@ public final class StaParticles {
             DeferredRegister.create(Registries.PARTICLE_TYPE, SplittheAtom.MODID);
 
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> STEAM =
-            PARTICLES.register("steam", () -> new SimpleParticleType(false));
+            PARTICLES.register("steam", () -> new SimpleParticleType(true));
 
     public static final DeferredHolder<ParticleType<?>, ParticleType<DropletParticleOptions>> CONDENSE =
-            PARTICLES.register("condense", () -> new ParticleType<DropletParticleOptions>(false) {
+            PARTICLES.register("condense", () -> new ParticleType<DropletParticleOptions>(true) {
                 @Override
                 public MapCodec<DropletParticleOptions> codec() {
                     return DropletParticleOptions.CODEC;
