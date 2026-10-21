@@ -2,9 +2,12 @@ package net.multyfora.sta;
 
 
 import com.simibubi.create.content.decoration.encasing.CasingBlock;
+import net.minecraft.util.valueproviders.UniformInt;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.DropExperienceBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.material.MapColor;
-import net.multyfora.sta.casing.SteelCasingBlock;
 import net.multyfora.sta.casing.SteelCasingClient;
 import net.multyfora.sta.turbine.TurbineCasing;
 import org.slf4j.Logger;
@@ -84,6 +87,15 @@ public class SplittheAtom {
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MODID);
 
 
+    public static final DeferredBlock<Block> DEEPSLATE_URANIUM_ORE = BLOCKS.register("deepslate_uranium_ore",
+            ()-> new DropExperienceBlock(UniformInt.of(2, 4),
+                    BlockBehaviour.Properties.of().strength(3f).requiresCorrectToolForDrops().sound(SoundType.DEEPSLATE)));
+
+    public static final DeferredItem<BlockItem> DEEPSLATE_URANIUM_ORE_ITEM = ITEMS.registerItem(
+            "deepslate_uranium_ore", properties -> new BlockItem(DEEPSLATE_URANIUM_ORE.get(), properties));
+
+    public static final DeferredItem<Item> RAW_URANIUM_ITEM = ITEMS.registerItem(
+            "raw_uranium", Item::new);
 
     public static final DeferredBlock<CasingBlock> STEEL_CASING = BLOCKS.register("steel_casing",
             ()-> new CasingBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.ANDESITE).mapColor(MapColor.COLOR_BLACK).sound(SoundType.COPPER)));
@@ -196,6 +208,8 @@ public class SplittheAtom {
                         output.accept(SMALL_TURBINE_ITEM.get());
                         output.accept(BIG_TURBINE_ITEM.get());
                         output.accept(STEEL_CASING_ITEM.get());
+                        output.accept(DEEPSLATE_URANIUM_ORE_ITEM.get());
+                        output.accept(RAW_URANIUM_ITEM.get());
                     })
                     .build());
 
