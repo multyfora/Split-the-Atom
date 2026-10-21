@@ -5,6 +5,7 @@
   "block.sta.basic_centrifuge": "Basic Centrifuge",
   "block.sta.deepslate_uranium_ore": "Deepslate Uranium Ore",
   "item.sta.deepslate_uranium_ore": "Deepslate Uranium Ore",
+  "item.sta.raw_uranium": "Raw Uranium",
   "item.sta.reinforced_tank": "Reinforced Tank",
   "item.sta.reinforced_fluid_pipe": "Reinforced Fluid Pipe",
   "itemGroup.sta.main": "Split the Atom",
