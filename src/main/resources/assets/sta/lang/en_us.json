@@ -3,6 +3,8 @@
   "block.sta.reinforced_fluid_pipe": "Reinforced Fluid Pipe",
   "block.sta.pressuriser": "Pressuriser",
   "block.sta.basic_centrifuge": "Basic Centrifuge",
+  "block.sta.deepslate_uranium_ore": "Deepslate Uranium Ore",
+  "item.sta.deepslate_uranium_ore": "Deepslate Uranium Ore",
   "item.sta.reinforced_tank": "Reinforced Tank",
   "item.sta.reinforced_fluid_pipe": "Reinforced Fluid Pipe",
   "itemGroup.sta.main": "Split the Atom",
