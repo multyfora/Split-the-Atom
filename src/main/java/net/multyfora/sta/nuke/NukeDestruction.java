@@ -18,7 +18,9 @@ import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.synth.ImprovedNoise;
 import net.minecraft.world.phys.Vec3;
@@ -537,7 +539,20 @@ final class NukeDestruction {
                 || state.is(Blocks.DIRT_PATH) || state.is(Blocks.BEDROCK)
                 || state.is(Blocks.COARSE_DIRT) || state.is(Blocks.MAGMA_BLOCK) || state.is(Blocks.OBSIDIAN)
                 || state.is(Blocks.SMOOTH_BASALT)
-                || state.is(Blocks.COBBLED_DEEPSLATE);
+                || state.is(Blocks.COBBLED_DEEPSLATE)
+                || isTerrainSlab(state);
+    }
+
+    private static boolean isTerrainSlab(BlockState state) {
+        if (!(state.getBlock() instanceof SlabBlock)) {
+            return false;
+        }
+        // Do not create our own BooleanProperty: BlockState lookup compares properties by identity,
+        // so a separately created property would never match. Take the property from the block itself.
+        if (!(state.getBlock().getStateDefinition().getProperty("generated") instanceof BooleanProperty generated)) {
+            return false;
+        }
+        return state.getValue(generated);
     }
 
     private static int[] shellOffsets(int k) {
