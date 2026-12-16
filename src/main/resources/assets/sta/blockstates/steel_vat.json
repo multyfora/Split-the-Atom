@@ -32,6 +32,9 @@
     "port=output,facing=west": {
       "model": "sta:block/vat_fluid_output",
       "y": 270
+    },
+    "port=window":{
+      "model": "sta:block/reactor_glass_casing"
     }
   }
 }

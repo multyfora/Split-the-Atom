@@ -37,7 +37,7 @@ public final class SteelVatStructure {
     }
 
     public enum Port implements StringRepresentable {
-        NONE, INPUT, OUTPUT;
+        NONE, INPUT, OUTPUT, WINDOW;
 
         @Override
         public String getSerializedName() {

@@ -262,8 +262,6 @@ public class SteelVatBlockEntity extends SmartBlockEntity implements IHaveGoggle
         int nextBevel = shape == null ? 0 : shape.bevel();
         int nextHeight = shape == null ? 0 : shape.height();
         boolean nextClosed = shape != null && shape.closed();
-        showPort(shape);
-
         int capacity = leading ? shape.interiorBlocks() * FluidTankBlockEntity.getCapacityMultiplier() : 0;
         boolean changed = !Objects.equals(controller, nextController) || radius != nextRadius
                 || bevel != nextBevel || height != nextHeight || closed != nextClosed || tank.getCapacity() != capacity
@@ -271,7 +269,7 @@ public class SteelVatBlockEntity extends SmartBlockEntity implements IHaveGoggle
         if (!changed) {
             return;
         }
-
+        showPort(shape);
         boolean opened = leading && wasLeading && closed && !nextClosed;
         if (shape != null) {
             looseLid = false;
@@ -1467,6 +1465,7 @@ public class SteelVatBlockEntity extends SmartBlockEntity implements IHaveGoggle
             case INPUT -> inputPort;
             case OUTPUT -> outputPort;
             case NONE -> null;
+            case WINDOW -> null;
         };
     }
 

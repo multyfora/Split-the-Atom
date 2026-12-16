@@ -12,6 +12,8 @@ import com.simibubi.create.foundation.fluid.FluidHelper;
 import com.simibubi.create.foundation.fluid.SmartFluidTank;
 import net.createmod.catnip.data.Pair;
 
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.context.UseOnContext;
 import net.multyfora.sta.SplittheAtom;
 
 import net.minecraft.core.BlockPos;
@@ -34,6 +36,7 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
+import net.multyfora.sta.bomb.NuclearBombBlockEntity;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
 
@@ -147,6 +150,17 @@ public class SteelVatBlock extends Block implements IBE<SteelVatBlockEntity>, IW
         }
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
     }
+
+    @Override
+    public InteractionResult onWrenched(BlockState state, UseOnContext context){
+       Level level = context.getLevel();
+       BlockPos pos = context.getClickedPos();
+       if (!level.isClientSide()){
+           level.setBlock(pos, state.cycle(PORT), Block.UPDATE_ALL);
+       }
+       return InteractionResult.SUCCESS;
+    }
+
 
     private static boolean emptyItemInto(Level level, Player player, InteractionHand hand, ItemStack stack,
             SteelVatBlockEntity vat) {
