@@ -1,7 +1,9 @@
 {
-	"parent": "minecraft:block/cube_all",
+	"parent": "minecraft:block/cube_bottom_top",
 	"textures": {
-		"all": "sta:block/reactor_casing",
+		"side": "sta:block/reactor_casing",
+		"top": "sta:block/reactor_casing_top",
+		"bottom": "sta:block/reactor_casing_bottom",
 		"particle": "sta:block/reactor_casing"
 	}
 }
