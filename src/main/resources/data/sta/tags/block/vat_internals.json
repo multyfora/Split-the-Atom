@@ -3,6 +3,9 @@
   "values": [
     "sta:fuel_rod",
     "sta:control_rod",
-    "sta:corium"
+    "sta:corium",
+    "sta:system_link",
+    "sta:flashlight_light",
+    "minecraft:light"
   ]
 }

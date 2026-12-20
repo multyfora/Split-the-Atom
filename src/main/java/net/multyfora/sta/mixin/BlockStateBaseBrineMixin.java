@@ -3,6 +3,8 @@ package net.multyfora.sta.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
+import javax.annotation.Nullable;
+
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -24,6 +26,16 @@ public abstract class BlockStateBaseBrineMixin implements BrineFluidHolder {
     @Shadow
     private FluidState fluidState;
 
+    @Shadow
+    @Nullable
+    protected BlockBehaviour.BlockStateBase.Cache cache;
+
+    @Shadow
+    private boolean isRandomlyTicking;
+
+    @Shadow
+    private boolean legacySolid;
+
     @Unique
     private BlockState sta$shapeState;
 
@@ -41,10 +53,32 @@ public abstract class BlockStateBaseBrineMixin implements BrineFluidHolder {
         return twin;
     }
 
+    @Inject(method = "initCache", at = @At("HEAD"), cancellable = true)
+    private void sta$reuseDryTwinCache(CallbackInfo ci) {
+        if ((Object) this instanceof BlockState state && state.hasProperty(Brinelogging.BRINELOGGED)
+                && state.getValue(Brinelogging.BRINELOGGED)) {
+            ((BlockStateBaseBrineMixin) (Object) state.setValue(Brinelogging.BRINELOGGED, false)).sta$shareCacheWith(state);
+            ci.cancel();
+        }
+    }
+
     @Inject(method = "initCache", at = @At("TAIL"))
-    private void sta$brineFluid(CallbackInfo ci) {
-        if (StaFluids.MINERAL_BRINE.isBound() && (Object) this instanceof BlockState state && Brinelogging.isLogged(state)) {
-            sta$useBrineFluid();
+    private void sta$shareCacheWithBrineTwin(CallbackInfo ci) {
+        if ((Object) this instanceof BlockState state && state.hasProperty(Brinelogging.BRINELOGGED)
+                && !state.getValue(Brinelogging.BRINELOGGED)) {
+            sta$shareCacheWith(state.setValue(Brinelogging.BRINELOGGED, true));
+        }
+    }
+
+    @Unique
+    private void sta$shareCacheWith(BlockState brineTwin) {
+        BlockStateBaseBrineMixin twin = (BlockStateBaseBrineMixin) (Object) brineTwin;
+        twin.cache = cache;
+        twin.isRandomlyTicking = isRandomlyTicking;
+        twin.legacySolid = legacySolid;
+        twin.fluidState = fluidState;
+        if (StaFluids.MINERAL_BRINE.isBound() && Brinelogging.isLogged(brineTwin)) {
+            twin.sta$useBrineFluid();
         }
     }
 

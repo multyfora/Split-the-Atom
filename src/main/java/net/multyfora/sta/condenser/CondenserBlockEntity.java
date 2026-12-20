@@ -6,6 +6,7 @@ import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 
+import net.multyfora.sta.instrument.Measurable;
 import net.multyfora.sta.SplittheAtom;
 import net.multyfora.sta.StaGoggles;
 import net.multyfora.sta.StaNbt;
@@ -32,7 +33,7 @@ import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 
-public class CondenserBlockEntity extends SmartBlockEntity implements IHaveGoggleInformation, SteamSink {
+public class CondenserBlockEntity extends SmartBlockEntity implements IHaveGoggleInformation, SteamSink, Measurable {
 
     private static final String KEY_SHAPE = "Shape";
     private static final String KEY_SIZE = "Size";

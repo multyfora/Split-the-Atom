@@ -4,6 +4,7 @@ import static net.multyfora.sta.reactor.MeltdownTuning.*;
 
 import java.util.Arrays;
 
+import net.multyfora.sta.instrument.Measurable;
 import net.multyfora.sta.SplittheAtom;
 import net.multyfora.sta.fuel.FuelRodBlockEntity;
 import net.multyfora.sta.fuel.RodThermal;
@@ -30,7 +31,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 
-public class CoriumBlockEntity extends BlockEntity {
+public class CoriumBlockEntity extends BlockEntity implements Measurable {
 
     private static final String KEY_MASS = "Mass";
     private static final String KEY_CAPACITY = "Capacity";

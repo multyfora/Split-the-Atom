@@ -13,6 +13,7 @@ import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour
 import com.simibubi.create.foundation.blockEntity.behaviour.ValueBoxTransform;
 import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollValueBehaviour;
 
+import net.multyfora.sta.instrument.Measurable;
 import net.multyfora.sta.SplittheAtom;
 import net.multyfora.sta.StaGoggles;
 
@@ -40,7 +41,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
-public class GeneratorBlockEntity extends GeneratingKineticBlockEntity implements IMultiBlockEntityContainer {
+public class GeneratorBlockEntity extends GeneratingKineticBlockEntity implements IMultiBlockEntityContainer, Measurable {
 
     private static final String KEY_CONTROLLER = "Controller";
     private static final String KEY_LAST_POS = "LastKnownPos";

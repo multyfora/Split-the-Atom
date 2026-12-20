@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 
+import net.multyfora.sta.instrument.Measurable;
 import net.multyfora.sta.SplittheAtom;
 import net.multyfora.sta.StaGoggles;
 import net.multyfora.sta.burns.SteamBurns;
@@ -31,7 +32,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
-public class PressuriserBlockEntity extends KineticBlockEntity {
+public class PressuriserBlockEntity extends KineticBlockEntity implements Measurable {
 
     private static final String KEY_PRESSURE = "Pressure";
     private static final String KEY_COOLDOWN = "Cooldown";

@@ -17,6 +17,7 @@ import net.multyfora.sta.flashlight.FlashlightBeams;
 import net.multyfora.sta.flashlight.FlashlightClient;
 import net.multyfora.sta.flashlight.FlashlightRegistry;
 import net.multyfora.sta.burns.SteamBurns;
+import net.multyfora.sta.compat.computercraft.ComputerCraftCompat;
 import net.multyfora.sta.compat.sable.SableCompat;
 import net.multyfora.sta.bomb.BombChunkLoading;
 import net.multyfora.sta.bomb.BombConfig;
@@ -51,6 +52,8 @@ import net.multyfora.sta.compat.simulated.SimulatedBombAssembly;
 import net.multyfora.sta.compat.simulated.SteelCableClient;
 import net.multyfora.sta.compat.simulated.SteelCableItem;
 import net.multyfora.sta.casing.SteelCasingClient;
+import net.multyfora.sta.vat.NozzleWrench;
+import net.multyfora.sta.vat.NozzleWrenchClient;
 import net.multyfora.sta.palette.PegmatitePalette;
 import net.multyfora.sta.palette.PegmatitePaletteClient;
 import net.multyfora.sta.turbine.TurbineCasingBlock;
@@ -873,10 +876,12 @@ public class SplittheAtom {
             modEventBus.addListener(MineralBrineClientExtensions::onClientSetup);
             modEventBus.addListener(NuclearBombClient::onRegisterClientExtensions);
             NuclearBombClient.init();
+            NozzleWrenchClient.init();
             PonderIndex.addPlugin(new StaPonderPlugin());
         }
 
         Instruments.init();
+        NozzleWrench.init();
         Sirens.init();
         PegmatitePalette.init();
         BLOCKS.register(modEventBus);
@@ -912,6 +917,9 @@ public class SplittheAtom {
         modEventBus.addListener(GeneratorBlockEntity::registerCapabilities);
         modEventBus.addListener(CableConnectorBlockEntity::registerCapabilities);
         modEventBus.addListener(AccumulatorBlockEntity::registerCapabilities);
+        if (ModList.get().isLoaded("computercraft")) {
+            ComputerCraftCompat.init(modEventBus);
+        }
 
         NeoForge.EVENT_BUS.addListener(StaCommands::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(Enrichment::onTooltip);

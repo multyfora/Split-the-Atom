@@ -89,6 +89,68 @@ public class SteelVatTest {
     }
 
     @GameTest(template = "empty16x32x16")
+    public static void wrenchMovesNozzlesAlongTheirFace(GameTestHelper helper) {
+        build(helper, CENTER, 2, 0, 6);
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                helper.setBlock(CENTER.offset(dx, 6, dz), SplittheAtom.STEEL_VAT.get().defaultBlockState());
+            }
+        }
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(com.simibubi.create.AllItems.WRENCH.get()));
+        BlockPos middle = CENTER.relative(Direction.WEST, 3);
+        BlockPos output = middle.above(2);
+        BlockPos input = middle.above(3);
+        BlockPos moved = middle.above(5).south(2);
+
+        helper.runAfterDelay(5L, () -> {
+            helper.assertTrue(vatAt(helper, CENTER).isController(), "a closed square vat should form");
+            helper.assertTrue(part(helper, CENTER.offset(1, 6, 1)) == SteelVatStructure.Part.LID
+                    && part(helper, CENTER.offset(1, 0, 1)) == SteelVatStructure.Part.FLOOR
+                    && part(helper, middle.above(1)) == SteelVatStructure.Part.WALL,
+                    "the lid, floor and walls should each know which they are");
+
+            wrench(helper, player, output);
+            helper.assertTrue(NozzleWrench.selected(helper.getLevel(), player) != null,
+                    "wrenching a nozzle should pick it up");
+            wrench(helper, player, CENTER.relative(Direction.NORTH, 3).above(4));
+            helper.assertTrue(vatAt(helper, output).getPort() == SteelVatStructure.Port.OUTPUT,
+                    "another face should not take the nozzle");
+
+            wrench(helper, player, output);
+            wrench(helper, player, moved);
+            helper.assertTrue(vatAt(helper, moved).getPort() == SteelVatStructure.Port.OUTPUT
+                    && helper.getBlockState(moved).getValue(SteelVatBlock.FACING) == Direction.WEST,
+                    "the output should move to the clicked block on its face and face out");
+            helper.assertTrue(vatAt(helper, output).getPort() == SteelVatStructure.Port.NONE
+                    && helper.getBlockState(output).getValue(SteelVatBlock.PORT) == SteelVatStructure.Port.NONE,
+                    "and leave its old block plain");
+            helper.assertTrue(vatAt(helper, input).getPort() == SteelVatStructure.Port.INPUT
+                    && vatAt(helper, CENTER.relative(Direction.EAST, 3).above(2)).getPort()
+                            == SteelVatStructure.Port.OUTPUT,
+                    "the input and the other faces should stay put");
+
+            wrench(helper, player, input);
+            wrench(helper, player, moved);
+            helper.assertTrue(vatAt(helper, moved).getPort() == SteelVatStructure.Port.INPUT
+                    && vatAt(helper, input).getPort() == SteelVatStructure.Port.OUTPUT,
+                    "moving a nozzle onto the other one should swap them");
+            helper.succeed();
+        });
+    }
+
+    private static void wrench(GameTestHelper helper, Player player, BlockPos relative) {
+        BlockPos pos = helper.absolutePos(relative);
+        UseOnContext context = new UseOnContext(helper.getLevel(), player, InteractionHand.MAIN_HAND,
+                player.getMainHandItem(), new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+        NozzleWrench.use(helper.getLevel().getBlockState(pos), context);
+    }
+
+    private static SteelVatStructure.Part part(GameTestHelper helper, BlockPos relative) {
+        return helper.getBlockState(relative).getValue(SteelVatBlock.PART);
+    }
+
+    @GameTest(template = "empty16x32x16")
     public static void largestDiamondForms(GameTestHelper helper) {
         build(helper, CENTER, 5, 6);
 

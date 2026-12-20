@@ -20,6 +20,7 @@ import net.multyfora.sta.pump.IndustrialPumpBlock;
 import net.multyfora.sta.tank.ReinforcedTankBlockEntity;
 import net.multyfora.sta.vat.SteelVatBlockEntity;
 import net.multyfora.sta.vat.SteelVatStructure;
+import net.multyfora.sta.vat.VatNozzles;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -51,9 +52,9 @@ public final class HeatPipeNetwork {
     public record Loop(BlockPos generator, LoopStatus status, double flow) {
     }
 
-    public record PrimaryLoop(List<Loop> generators, int volume) {
+    public record PrimaryLoop(List<Loop> generators, int volume, int hotNozzleY) {
 
-        public static final PrimaryLoop EMPTY = new PrimaryLoop(List.of(), 0);
+        public static final PrimaryLoop EMPTY = new PrimaryLoop(List.of(), 0, Integer.MAX_VALUE);
     }
 
     private record Leg(Set<BlockPos> pipes, int pumps, boolean output, boolean input, Set<BlockPos> vessels,
@@ -63,15 +64,21 @@ public final class HeatPipeNetwork {
     private HeatPipeNetwork() {
     }
 
-    public static PrimaryLoop primaryLoop(Level level, SteelVatStructure.Shape shape, BlockPos vat) {
+    public static PrimaryLoop primaryLoop(Level level, SteelVatStructure.Shape shape, VatNozzles nozzles,
+            BlockPos vat) {
         Set<BlockPos> seen = new HashSet<>();
         List<Leg> legs = new ArrayList<>();
+        int hotNozzleY = Integer.MIN_VALUE;
         for (SteelVatStructure.Port port : new SteelVatStructure.Port[] { SteelVatStructure.Port.OUTPUT,
                 SteelVatStructure.Port.INPUT }) {
-            for (BlockPos nozzle : shape.ports(port)) {
+            for (BlockPos nozzle : nozzles.ports(shape, port)) {
+                boolean hot = port == SteelVatStructure.Port.OUTPUT;
                 for (Direction direction : Direction.values()) {
                     BlockPos pipe = nozzle.relative(direction);
-                    boolean hot = port == SteelVatStructure.Port.OUTPUT;
+                    boolean piped = isHeatPipe(level, pipe) || isAlignedPump(level.getBlockState(pipe), direction);
+                    if (hot && piped) {
+                        hotNozzleY = Math.max(hotNozzleY, nozzle.getY());
+                    }
                     if (!seen.contains(pipe) && isHeatPipe(level, pipe)) {
                         legs.add(leg(level, pipe, seen, vat, hot, null, direction, port));
                     } else if (!seen.contains(pipe) && isAlignedPump(level.getBlockState(pipe), direction)) {
@@ -126,7 +133,8 @@ public final class HeatPipeNetwork {
         for (Leg leg : used) {
             volume += (leg.pipes().size() + leg.pumps()) * ReactorTuning.PIPE_HOLDS;
         }
-        return new PrimaryLoop(List.copyOf(generators), volume);
+        return new PrimaryLoop(List.copyOf(generators), volume,
+                hotNozzleY == Integer.MIN_VALUE ? Integer.MAX_VALUE : hotNozzleY);
     }
 
     private static int bundleVolume(Level level, BlockPos vessel) {

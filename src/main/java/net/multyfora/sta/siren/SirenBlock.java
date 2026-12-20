@@ -67,8 +67,9 @@ public class SirenBlock extends HorizontalDirectionalBlock implements IBE<SirenB
         }
         boolean powered = level.hasNeighborSignal(pos);
         if (powered != state.getValue(POWERED)) {
+            boolean forced = level.getBlockEntity(pos) instanceof SirenBlockEntity siren && siren.forced();
             level.setBlock(pos, state.setValue(POWERED, powered)
-                    .setValue(ACTIVE, powered || state.getValue(ALERT)), Block.UPDATE_ALL);
+                    .setValue(ACTIVE, powered || state.getValue(ALERT) || forced), Block.UPDATE_ALL);
         }
     }
 

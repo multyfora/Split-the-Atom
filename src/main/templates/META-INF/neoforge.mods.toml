@@ -78,6 +78,14 @@ config="${mod_id}.sable.mixins.json"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
+    modId="computercraft"
+    type="optional"
+    reason="Computers can read every plant system and drive sirens and bombs."
+    versionRange="[1.116.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
     modId="sable"
     type="optional"
     reason="Steel cables span sub-levels; bombs fly, fall and burst on sub-levels."

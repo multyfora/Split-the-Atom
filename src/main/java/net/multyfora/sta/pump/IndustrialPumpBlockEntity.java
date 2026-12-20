@@ -17,6 +17,7 @@ import com.simibubi.create.foundation.advancement.AllAdvancements;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 
+import net.multyfora.sta.instrument.Measurable;
 import net.multyfora.sta.SplittheAtom;
 
 import org.apache.commons.lang3.mutable.MutableBoolean;
@@ -55,7 +56,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 
-public class IndustrialPumpBlockEntity extends KineticBlockEntity {
+public class IndustrialPumpBlockEntity extends KineticBlockEntity implements Measurable {
 
     private static final float PRESSURE_MULTIPLIER = 4.0f;
 

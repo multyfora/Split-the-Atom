@@ -11,6 +11,10 @@ public final class Brinelogging {
 
     public static final BooleanProperty BRINELOGGED = BooleanProperty.create("brinelogged");
 
+    public static boolean isBrineloggableNamespace(String namespace) {
+        return namespace.equals("minecraft") || namespace.equals("create");
+    }
+
     public static boolean isBrine(Fluid fluid) {
         return fluid == StaFluids.MINERAL_BRINE.get();
     }

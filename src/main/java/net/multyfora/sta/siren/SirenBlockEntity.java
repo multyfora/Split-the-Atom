@@ -8,6 +8,8 @@ import net.multyfora.sta.StaGoggles;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -24,11 +26,13 @@ public class SirenBlockEntity extends BlockEntity implements IHaveGoggleInformat
     private static final float SPIN_UP = 1.0F / 70.0F;
     private static final float COAST = 0.993F;
     private static final float COAST_FLOOR = 1.0F / 600.0F;
+    private static final String KEY_FORCED = "Forced";
 
     private float spin;
     private float previousAngle;
     private float angle;
     private Object sound;
+    private boolean forced;
 
     public SirenBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -70,8 +74,40 @@ public class SirenBlockEntity extends BlockEntity implements IHaveGoggleInformat
         boolean alert = threat != null;
         if (alert != state.getValue(SirenBlock.ALERT)) {
             server.setBlock(worldPosition, state.setValue(SirenBlock.ALERT, alert)
-                    .setValue(SirenBlock.ACTIVE, alert || state.getValue(SirenBlock.POWERED)), Block.UPDATE_ALL);
+                    .setValue(SirenBlock.ACTIVE, alert || state.getValue(SirenBlock.POWERED) || forced),
+                    Block.UPDATE_ALL);
         }
+    }
+
+    public boolean forced() {
+        return forced;
+    }
+
+    public void setForced(boolean forced) {
+        if (this.forced == forced || level == null || level.isClientSide) {
+            return;
+        }
+        this.forced = forced;
+        setChanged();
+        BlockState state = getBlockState();
+        boolean active = forced || state.getValue(SirenBlock.ALERT) || state.getValue(SirenBlock.POWERED);
+        if (active != state.getValue(SirenBlock.ACTIVE)) {
+            level.setBlock(worldPosition, state.setValue(SirenBlock.ACTIVE, active), Block.UPDATE_ALL);
+        }
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        if (forced) {
+            tag.putBoolean(KEY_FORCED, true);
+        }
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        forced = tag.getBoolean(KEY_FORCED);
     }
 
     public float spin() {

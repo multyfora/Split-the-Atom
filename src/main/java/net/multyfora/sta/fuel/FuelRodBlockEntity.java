@@ -1,5 +1,6 @@
 package net.multyfora.sta.fuel;
 
+import net.multyfora.sta.instrument.Measurable;
 import net.multyfora.sta.SplittheAtom;
 import net.multyfora.sta.heat.HeatTuning;
 import net.multyfora.sta.radiation.Irradiation;
@@ -25,7 +26,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 
-public class FuelRodBlockEntity extends BlockEntity {
+public class FuelRodBlockEntity extends BlockEntity implements Measurable {
 
     private static final String ENRICHMENT_KEY = "Enrichment";
     private static final String IRRADIATION_KEY = "Irradiation";

@@ -10,6 +10,7 @@ import com.simibubi.create.foundation.blockEntity.IMultiBlockEntityContainer;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 
+import net.multyfora.sta.instrument.Measurable;
 import net.multyfora.sta.SplittheAtom;
 import net.multyfora.sta.StaGoggles;
 
@@ -31,7 +32,7 @@ import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
 public class AccumulatorBlockEntity extends SmartBlockEntity
-        implements IMultiBlockEntityContainer, IHaveGoggleInformation {
+        implements IMultiBlockEntityContainer, IHaveGoggleInformation, Measurable {
 
     private static final String KEY_CONTROLLER = "Controller";
     private static final String KEY_LAST_POS = "LastKnownPos";

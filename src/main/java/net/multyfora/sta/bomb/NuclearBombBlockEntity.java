@@ -129,7 +129,7 @@ public class NuclearBombBlockEntity extends SmartBlockEntity implements IHaveGog
         return timerSeconds > 0 ? timerSeconds : Math.max(1, tier().fuseTicks() / 20);
     }
 
-    void setTimerSeconds(int seconds) {
+    public void setTimerSeconds(int seconds) {
         timerSeconds = Mth.clamp(seconds, FuseValueBehaviour.MIN_SECONDS, FuseValueBehaviour.MAX_SECONDS);
         sync();
     }
@@ -138,7 +138,7 @@ public class NuclearBombBlockEntity extends SmartBlockEntity implements IHaveGog
         return altitude;
     }
 
-    void setAltitude(int altitude) {
+    public void setAltitude(int altitude) {
         this.altitude = altitude;
         sync();
     }
@@ -208,6 +208,29 @@ public class NuclearBombBlockEntity extends SmartBlockEntity implements IHaveGog
         }
     }
 
+    public boolean arm() {
+        if (level == null || level.isClientSide || !BombConfig.enabled()) {
+            return false;
+        }
+        switch (fuseType) {
+            case TIMED -> startCountdown();
+            case ALTITUDE, IMPACT -> {
+                if (!armedFlag) {
+                    toggleArming();
+                }
+            }
+            default -> {
+                return false;
+            }
+        }
+        return armed();
+    }
+
+    @Nullable
+    public Float enrichment() {
+        return enrichment;
+    }
+
     private void startCountdown() {
         if (counting() || level == null) {
             return;
@@ -244,7 +267,7 @@ public class NuclearBombBlockEntity extends SmartBlockEntity implements IHaveGog
         }
     }
 
-    void disarm(@Nullable Player player) {
+    public void disarm(@Nullable Player player) {
         if (player != null && counting() && fuse <= DOUBLE_O_SEVEN) {
             StaAdvancements.award(player, StaAdvancements.BOMB_DEFUSED_LATE);
         }

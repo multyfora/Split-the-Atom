@@ -14,6 +14,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
+import net.neoforged.fml.ModLoadingContext;
+
 @Mixin(value = Block.class, remap = false)
 public abstract class BlockBrineMixin {
 
@@ -22,7 +24,8 @@ public abstract class BlockBrineMixin {
     private void sta$addBrinelogged(Block block, StateDefinition.Builder<Block, BlockState> builder, Operation<Void> original) {
         original.call(block, builder);
         var properties = ((StateDefinitionBuilderAccessor) builder).sta$properties();
-        if (properties.get(BlockStateProperties.WATERLOGGED.getName()) == BlockStateProperties.WATERLOGGED
+        if (Brinelogging.isBrineloggableNamespace(ModLoadingContext.get().getActiveNamespace())
+                && properties.get(BlockStateProperties.WATERLOGGED.getName()) == BlockStateProperties.WATERLOGGED
                 && !properties.containsKey(Brinelogging.BRINELOGGED.getName())) {
             builder.add(Brinelogging.BRINELOGGED);
         }

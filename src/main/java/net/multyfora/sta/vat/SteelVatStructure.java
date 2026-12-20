@@ -3,7 +3,6 @@ package net.multyfora.sta.vat;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -38,6 +37,15 @@ public final class SteelVatStructure {
 
     public enum Port implements StringRepresentable {
         NONE, INPUT, OUTPUT;
+
+        @Override
+        public String getSerializedName() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    public enum Part implements StringRepresentable {
+        WALL, LID, FLOOR;
 
         @Override
         public String getSerializedName() {
@@ -89,34 +97,6 @@ public final class SteelVatStructure {
             return (height - 2) / 2;
         }
 
-        public Port portAt(BlockPos pos) {
-            int dx = pos.getX() - center.getX();
-            int dz = pos.getZ() - center.getZ();
-            int layer = pos.getY() - center.getY();
-            if (!isFlatMiddle(dx, dz, radius)) {
-                return Port.NONE;
-            }
-            if (layer == outputLayer()) {
-                return Port.OUTPUT;
-            }
-            return layer == outputLayer() + 1 ? Port.INPUT : Port.NONE;
-        }
-
-        public List<BlockPos> ports(Port port) {
-            int layer = port == Port.OUTPUT ? outputLayer() : outputLayer() + 1;
-            int reach = radius + 1;
-            BlockPos level = center.above(layer);
-            return port == Port.NONE ? List.of() : List.of(level.east(reach), level.west(reach),
-                    level.south(reach), level.north(reach));
-        }
-
-        public Direction portFacing(BlockPos pos) {
-            if (pos.getX() == center.getX()) {
-                return pos.getZ() > center.getZ() ? Direction.SOUTH : Direction.NORTH;
-            }
-            return pos.getX() > center.getX() ? Direction.EAST : Direction.WEST;
-        }
-
         public AABB bounds() {
             int reach = radius + 1;
             return new AABB(center.getX() - reach, center.getY(), center.getZ() - reach,
@@ -151,10 +131,6 @@ public final class SteelVatStructure {
 
     public static boolean isWall(int dx, int dz, int radius, int bevel) {
         return inFootprint(dx, dz, radius, bevel) && !isInterior(dx, dz, radius, bevel);
-    }
-
-    static boolean isFlatMiddle(int dx, int dz, int radius) {
-        return dx == 0 && Math.abs(dz) == radius + 1 || dz == 0 && Math.abs(dx) == radius + 1;
     }
 
     static int interiorCount(int radius, int bevel) {
@@ -237,11 +213,13 @@ public final class SteelVatStructure {
         if (controller == null) {
             shape = null;
         }
+        VatNozzles nozzles = controller == null ? null : controller.getNozzles();
 
         for (BlockPos pos : members) {
             SteelVatBlockEntity part = vatAt(level, pos);
             if (part != null) {
-                part.assign(shape != null && shape.contains(pos) ? shape : null);
+                boolean inside = shape != null && shape.contains(pos);
+                part.assign(inside ? shape : null, inside ? nozzles : null);
             }
         }
     }

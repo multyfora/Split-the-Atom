@@ -10,6 +10,7 @@ import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.foundation.fluid.SmartFluidTank;
 
+import net.multyfora.sta.instrument.Measurable;
 import net.multyfora.sta.SplittheAtom;
 import net.multyfora.sta.StaAdvancements;
 import net.multyfora.sta.StaGoggles;
@@ -66,7 +67,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
 
-public class SteelVatBlockEntity extends SmartBlockEntity implements IHaveGoggleInformation {
+public class SteelVatBlockEntity extends SmartBlockEntity implements IHaveGoggleInformation, Measurable {
 
     private static final double WITNESS_RADIUS = 48.0D;
     private static final String KEY_CONTROLLER = "Controller";
@@ -84,6 +85,7 @@ public class SteelVatBlockEntity extends SmartBlockEntity implements IHaveGoggle
     private static final String KEY_LOOP_FLOWING = "LoopFlowing";
     private static final String KEY_LOOP_FLOW = "LoopFlow";
     private static final String KEY_COLD_LEG = "ColdLeg";
+    private static final String KEY_NOZZLES = "Nozzles";
     private static final String KEY_GLOW_MODE = "GlowMode";
     private static final String KEY_GLOW = "Glow";
     private static final String KEY_KINETICS = "Kinetics";
@@ -133,6 +135,7 @@ public class SteelVatBlockEntity extends SmartBlockEntity implements IHaveGoggle
     private final IFluidHandler inputPort;
     private final IFluidHandler outputPort;
     private BlockPos controller;
+    private final VatNozzles nozzles = new VatNozzles();
     private int radius;
     private int bevel;
     private int height;
@@ -254,7 +257,7 @@ public class SteelVatBlockEntity extends SmartBlockEntity implements IHaveGoggle
         }
     }
 
-    void assign(SteelVatStructure.Shape shape) {
+    void assign(SteelVatStructure.Shape shape, VatNozzles layout) {
         BlockPos nextController = shape == null ? null : shape.center();
         boolean leading = worldPosition.equals(nextController);
         boolean wasLeading = isController();
@@ -262,7 +265,7 @@ public class SteelVatBlockEntity extends SmartBlockEntity implements IHaveGoggle
         int nextBevel = shape == null ? 0 : shape.bevel();
         int nextHeight = shape == null ? 0 : shape.height();
         boolean nextClosed = shape != null && shape.closed();
-        showPort(shape);
+        showPort(shape, layout);
 
         int capacity = leading ? shape.interiorBlocks() * FluidTankBlockEntity.getCapacityMultiplier() : 0;
         boolean changed = !Objects.equals(controller, nextController) || radius != nextRadius
@@ -310,22 +313,59 @@ public class SteelVatBlockEntity extends SmartBlockEntity implements IHaveGoggle
         notifyUpdate();
     }
 
-    private void showPort(SteelVatStructure.Shape shape) {
+    private void showPort(SteelVatStructure.Shape shape, VatNozzles layout) {
         if (level == null) {
             return;
         }
-        SteelVatStructure.Port port = shape == null ? SteelVatStructure.Port.NONE : shape.portAt(worldPosition);
+        SteelVatStructure.Port port = shape == null || layout == null ? SteelVatStructure.Port.NONE
+                : layout.portAt(shape, worldPosition);
         BlockState state = getBlockState();
         if (!state.hasProperty(SteelVatBlock.PORT)) {
             return;
         }
-        BlockState shown = state.setValue(SteelVatBlock.PORT, port);
+        BlockState shown = state.setValue(SteelVatBlock.PORT, port).setValue(SteelVatBlock.PART, partOf(shape));
         if (port != SteelVatStructure.Port.NONE) {
-            shown = shown.setValue(SteelVatBlock.FACING, shape.portFacing(worldPosition));
+            shown = shown.setValue(SteelVatBlock.FACING, VatNozzles.placed(shape, worldPosition).side());
         }
         if (shown != state) {
             level.setBlock(worldPosition, shown, Block.UPDATE_ALL);
         }
+    }
+
+    private SteelVatStructure.Part partOf(SteelVatStructure.Shape shape) {
+        if (shape == null) {
+            return looseLid ? SteelVatStructure.Part.LID : SteelVatStructure.Part.WALL;
+        }
+        int layer = worldPosition.getY() - shape.center().getY();
+        if (layer == 0) {
+            return SteelVatStructure.Part.FLOOR;
+        }
+        return layer == shape.layers() - 1 ? SteelVatStructure.Part.LID : SteelVatStructure.Part.WALL;
+    }
+
+    public VatNozzles getNozzles() {
+        return nozzles;
+    }
+
+    public boolean moveNozzle(BlockPos from, BlockPos to) {
+        SteelVatStructure.Shape shape = getShape();
+        if (!isController() || level == null || shape == null || !nozzles.move(shape, from, to)) {
+            return false;
+        }
+        Direction side = VatNozzles.placed(shape, from).side();
+        int limit = VatNozzles.lateralLimit(shape);
+        for (int layer = 1; layer < shape.height(); layer++) {
+            for (int lateral = -limit; lateral <= limit; lateral++) {
+                BlockPos pos = VatNozzles.position(shape, side, new VatNozzles.Spot(lateral, layer));
+                SteelVatBlockEntity part = SteelVatStructure.vatAt(level, pos);
+                if (part != null && part.getControllerBE() == this) {
+                    part.showPort(shape, nozzles);
+                }
+            }
+        }
+        setChanged();
+        notifyUpdate();
+        return true;
     }
 
     private void onFluidStackChanged(FluidStack stack) {
@@ -837,7 +877,7 @@ public class SteelVatBlockEntity extends SmartBlockEntity implements IHaveGoggle
     }
 
     private void circulate(ServerLevel level) {
-        HeatPipeNetwork.PrimaryLoop loop = HeatPipeNetwork.primaryLoop(level, getShape(), worldPosition);
+        HeatPipeNetwork.PrimaryLoop loop = HeatPipeNetwork.primaryLoop(level, getShape(), nozzles, worldPosition);
         int before = loopWater;
         int volumeBefore = loopVolume;
         int flowingBefore = loopFlowing;
@@ -847,7 +887,7 @@ public class SteelVatBlockEntity extends SmartBlockEntity implements IHaveGoggle
         }
         loopVolume = loop.volume();
         loopWater = Math.min(loopWater, loopVolume);
-        if (loopWater < loopVolume && pumped > 0.0D && nozzleCovered()) {
+        if (loopWater < loopVolume && pumped > 0.0D && nozzleCovered(loop.hotNozzleY())) {
             int wanted = (int) Math.min(loopVolume - loopWater, pumped * ReactorTuning.SCAN_INTERVAL);
             loopWater += tank.drain(wanted, FluidAction.EXECUTE).getAmount();
         }
@@ -895,10 +935,9 @@ public class SteelVatBlockEntity extends SmartBlockEntity implements IHaveGoggle
         return vat == null ? 0 : vat.loopVolume;
     }
 
-    private boolean nozzleCovered() {
+    private boolean nozzleCovered(int hotNozzleY) {
         SteelVatStructure.Shape shape = getShape();
-        return holdsWater()
-                && shape.surfaceY(fill()) >= shape.center().getY() + shape.outputLayer() + 1.0D;
+        return holdsWater() && shape.surfaceY(fill()) >= hotNozzleY + 1.0D;
     }
 
     private void feedSteamGenerators(ServerLevel level, double capacity) {
@@ -1459,7 +1498,8 @@ public class SteelVatBlockEntity extends SmartBlockEntity implements IHaveGoggle
 
     public SteelVatStructure.Port getPort() {
         SteelVatStructure.Shape shape = getShape();
-        return shape == null ? SteelVatStructure.Port.NONE : shape.portAt(worldPosition);
+        SteelVatBlockEntity vat = getControllerBE();
+        return shape == null || vat == null ? SteelVatStructure.Port.NONE : vat.nozzles.portAt(shape, worldPosition);
     }
 
     private IFluidHandler getPortHandler() {
@@ -1593,6 +1633,9 @@ public class SteelVatBlockEntity extends SmartBlockEntity implements IHaveGoggle
             tag.putDouble(KEY_PRESSURE, pressure);
             tag.putInt(KEY_LOOP_WATER, loopWater);
             tag.putString(KEY_GLOW_MODE, glowMode.name());
+            if (!nozzles.isEmpty()) {
+                tag.put(KEY_NOZZLES, nozzles.write());
+            }
             CompoundTag physics = new CompoundTag();
             kinetics.write(physics);
             if (!physics.isEmpty()) {
@@ -1664,6 +1707,7 @@ public class SteelVatBlockEntity extends SmartBlockEntity implements IHaveGoggle
                 HeatTuning.PRESSURISER_MAX_PRESSURE) : HeatTuning.AMBIENT_PRESSURE;
         loopWater = Math.max(0, tag.getInt(KEY_LOOP_WATER));
         glowMode = readGlowMode(tag.getString(KEY_GLOW_MODE));
+        nozzles.read(tag.getCompound(KEY_NOZZLES));
         if (isController()) {
             kinetics.read(tag.getCompound(KEY_KINETICS));
             hydrogen = tag.getDouble(KEY_HYDROGEN);

@@ -21,6 +21,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.AABB;
 
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
@@ -211,6 +212,71 @@ public class ControlRodDriveTest {
                     helper.succeed();
                 });
             }
+        });
+    }
+
+    @GameTest(template = "empty16x32x16", timeoutTicks = 900)
+    public static void aLongRodColumnStillCountsWhileItsContraptionIsFarAway(GameTestHelper helper) {
+        build(helper);
+        for (int y = 1; y < LID; y++) {
+            helper.setBlock(CENTER.offset(0, y, 0), SplittheAtom.FUEL_ROD.get());
+        }
+        int top = LID + 22;
+        for (int y = LID; y <= top; y++) {
+            helper.setBlock(rod(y), SplittheAtom.CONTROL_ROD.get());
+        }
+        BlockPos piston = rod(top + 1);
+        helper.setBlock(piston, AllBlocks.STICKY_MECHANICAL_PISTON.getDefaultState()
+                .setValue(BlockStateProperties.FACING, Direction.DOWN)
+                .setValue(DirectionalAxisKineticBlock.AXIS_ALONG_FIRST_COORDINATE, true));
+        for (int i = 1; i <= STROKE; i++) {
+            helper.setBlock(piston.above(i), AllBlocks.PISTON_EXTENSION_POLE.getDefaultState()
+                    .setValue(BlockStateProperties.FACING, Direction.DOWN));
+        }
+        BlockPos motor = piston.east();
+        helper.setBlock(motor, AllBlocks.CREATIVE_MOTOR.getDefaultState()
+                .setValue(CreativeMotorBlock.FACING, Direction.WEST));
+        drive(helper, motor, 0);
+
+        double full = 3.0D * ReactorTuning.ROD_POWER;
+        boolean[] started = { false };
+        int[] seen = { 0 };
+        double[] lowest = { Double.MAX_VALUE };
+
+        helper.runAfterDelay(5L, () -> controller(helper).getTank()
+                .fill(new FluidStack(Fluids.WATER, full()), FluidAction.EXECUTE));
+        helper.runAfterDelay(45L, () -> {
+            helper.assertTrue(controller(helper).isSealed(), "the rod column should seal the lid's hole");
+            started[0] = true;
+            drive(helper, motor, EXTEND / 4);
+        });
+
+        helper.onEachTick(() -> {
+            SteelVatBlockEntity vat = controller(helper);
+            if (vat == null || !started[0]) {
+                return;
+            }
+            vat.charge(HeatTuning.TANK_MAX_PRESSURE);
+            boolean moving = !helper.getLevel().getEntitiesOfClass(AbstractContraptionEntity.class,
+                    new AABB(helper.absolutePos(CENTER)).inflate(4.0D, 32.0D, 4.0D)).isEmpty();
+            if (!moving) {
+                return;
+            }
+            seen[0]++;
+            helper.assertTrue(vat.isSealed(), "the vat came unsealed while its rods rode a far-anchored contraption");
+            if (seen[0] > ReactorTuning.SCAN_INTERVAL + 5) {
+                lowest[0] = Math.min(lowest[0], vat.getCore().power());
+            }
+        });
+
+        helper.runAfterDelay(400L, () -> {
+            helper.assertTrue(seen[0] > ReactorTuning.SCAN_INTERVAL + 5, "the piston never moved the rods");
+            helper.assertTrue(lowest[0] < full - 1.0D,
+                    "the moving rods should hold the core down, it never read below " + lowest[0]);
+            for (int y = 1; y < LID; y++) {
+                helper.setBlock(CENTER.offset(0, y, 0), Blocks.AIR);
+            }
+            helper.succeed();
         });
     }
 

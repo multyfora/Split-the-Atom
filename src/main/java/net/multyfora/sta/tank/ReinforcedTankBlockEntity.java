@@ -15,6 +15,7 @@ import com.simibubi.create.content.fluids.tank.FluidTankBlockEntity;
 import com.simibubi.create.foundation.fluid.SmartFluidTank;
 
 import net.minecraft.world.phys.Vec3;
+import net.multyfora.sta.instrument.Measurable;
 import net.multyfora.sta.SplittheAtom;
 import net.multyfora.sta.StaAdvancements;
 import net.multyfora.sta.StaGoggles;
@@ -61,7 +62,7 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 
 @SuppressWarnings("unchecked")
-public class ReinforcedTankBlockEntity extends FluidTankBlockEntity implements SteamSink {
+public class ReinforcedTankBlockEntity extends FluidTankBlockEntity implements SteamSink, Measurable {
 
     private static final String KEY_PRESSURE = "Pressure";
     private static final String KEY_TEMPERATURE = "Temperature";

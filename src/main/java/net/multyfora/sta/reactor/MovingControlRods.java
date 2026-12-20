@@ -1,10 +1,12 @@
 package net.multyfora.sta.reactor;
 
+import java.lang.ref.WeakReference;
 import java.util.HashMap;
 import java.util.Map;
 
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import com.simibubi.create.content.contraptions.Contraption;
+import com.simibubi.create.content.contraptions.ContraptionHandler;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -27,7 +29,12 @@ public final class MovingControlRods {
 
     public static MovingControlRods within(Level level, AABB area) {
         Map<BlockPos, Double> cover = new HashMap<>();
-        for (AbstractContraptionEntity entity : level.getEntitiesOfClass(AbstractContraptionEntity.class, area)) {
+        for (WeakReference<AbstractContraptionEntity> reference : ContraptionHandler.loadedContraptions.get(level)
+                .values()) {
+            AbstractContraptionEntity entity = reference.get();
+            if (entity == null || !entity.isAlive() || !entity.getBoundingBox().intersects(area.inflate(1.0D))) {
+                continue;
+            }
             Contraption contraption = entity.getContraption();
             if (contraption == null) {
                 continue;

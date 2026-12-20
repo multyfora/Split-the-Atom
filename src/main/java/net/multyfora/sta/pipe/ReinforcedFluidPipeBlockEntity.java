@@ -5,6 +5,7 @@ import java.util.List;
 
 import it.unimi.dsi.fastutil.HashCommon;
 
+import net.multyfora.sta.instrument.Measurable;
 import net.multyfora.sta.SplittheAtom;
 import net.multyfora.sta.StaGoggles;
 import net.multyfora.sta.heat.HeatTuning;
@@ -27,7 +28,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class ReinforcedFluidPipeBlockEntity extends FluidPipeBlockEntity
-        implements IHaveGoggleInformation {
+        implements IHaveGoggleInformation, Measurable {
 
     private static final String KEY_PRESSURE = "PipePressure";
     private static final String KEY_TEMPERATURE = "PipeTemperature";

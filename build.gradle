@@ -51,6 +51,13 @@ repositories {
         url = 'https://maven.theillusivec4.top/'
     }
     maven {
+        name = 'SquidDev'
+        url = 'https://maven.squiddev.cc'
+        content {
+            includeGroup 'cc.tweaked'
+        }
+    }
+    maven {
         name = 'Ryanhcode'
         url = 'https://maven.ryanhcode.dev/releases'
     }
@@ -165,6 +172,12 @@ dependencies {
     compileOnly "top.theillusivec4.curios:curios-neoforge:${curios_version}:api"
     if (project.findProperty('enableCurios') != 'false') {
         localRuntime "top.theillusivec4.curios:curios-neoforge:${curios_version}"
+    }
+
+    compileOnly "cc.tweaked:cc-tweaked-${minecraft_version}-core-api:${cc_tweaked_version}"
+    compileOnly "cc.tweaked:cc-tweaked-${minecraft_version}-forge-api:${cc_tweaked_version}"
+    if (project.findProperty('enableComputerCraft') != 'false') {
+        localRuntime "cc.tweaked:cc-tweaked-${minecraft_version}-forge:${cc_tweaked_version}"
     }
 
     compileOnly "net.fabricmc:sponge-mixin:0.15.2+mixin.0.8.7"
