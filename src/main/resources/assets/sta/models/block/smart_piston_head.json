@@ -1,0 +1,99 @@
+{
+	"format_version": "1.9.0",
+	"credit": "Made with Blockbench",
+	"parent": "smart_piston ",
+	"texture_size": [128, 128],
+	"textures": {
+		"0": "sta:block/smart_piston",
+		"particle": "sta:block/smart_piston"
+	},
+	"elements": [
+		{
+			"from": [2, 2, 2],
+			"to": [14, 8, 14],
+			"faces": {
+				"north": {"uv": [0, 11.5, 3, 13], "texture": "#0"},
+				"east": {"uv": [0, 11.5, 3, 13], "texture": "#0"},
+				"south": {"uv": [0, 11.5, 3, 13], "texture": "#0"},
+				"west": {"uv": [0, 11.5, 3, 13], "texture": "#0"},
+				"up": {"uv": [0, 8.5, 3, 11.5], "texture": "#0"}
+			}
+		},
+		{
+			"from": [1, 2, 1],
+			"to": [15, 3, 15],
+			"faces": {
+				"north": {"uv": [4, 6.5, 7.5, 6.75], "texture": "#0"},
+				"east": {"uv": [4, 6.5, 7.5, 6.75], "texture": "#0"},
+				"south": {"uv": [4, 6.5, 7.5, 6.75], "texture": "#0"},
+				"west": {"uv": [4, 6.5, 7.5, 6.75], "texture": "#0"},
+				"up": {"uv": [4, 0, 7.5, 3.5], "texture": "#0"}
+			}
+		},
+		{
+			"from": [0, 0, 0],
+			"to": [16, 2, 16],
+			"faces": {
+				"north": {"uv": [0, 8, 4, 8.5], "texture": "#0"},
+				"east": {"uv": [0, 8, 4, 8.5], "texture": "#0"},
+				"south": {"uv": [0, 8, 4, 8.5], "texture": "#0"},
+				"west": {"uv": [0, 8, 4, 8.5], "texture": "#0"},
+				"up": {"uv": [0, 0, 4, 4], "texture": "#0"},
+				"down": {"uv": [0, 4, 4, 8], "texture": "#0"}
+			}
+		},
+		{
+			"name": "piston_body_head",
+			"from": [4, 8, 4],
+			"to": [12, 14, 12],
+			"rotation": {"angle": 0, "axis": "y", "origin": [0, 8, 0]},
+			"faces": {
+				"north": {"uv": [7.5, 0.5, 9.5, 2], "texture": "#0"},
+				"east": {"uv": [7.5, 0.5, 9.5, 2], "texture": "#0"},
+				"south": {"uv": [7.5, 0.5, 9.5, 2], "texture": "#0"},
+				"west": {"uv": [7.5, 0.5, 9.5, 2], "texture": "#0"},
+				"up": {"uv": [3, 11, 5, 13], "texture": "#0"}
+			}
+		}
+	],
+	"display": {
+		"thirdperson_righthand": {
+			"rotation": [75, 45, 0],
+			"translation": [0, 2.5, 0],
+			"scale": [0.375, 0.375, 0.375]
+		},
+		"thirdperson_lefthand": {
+			"rotation": [75, 45, 0],
+			"translation": [0, 2.5, 0],
+			"scale": [0.375, 0.375, 0.375]
+		},
+		"firstperson_righthand": {
+			"rotation": [0, 45, 0],
+			"scale": [0.4, 0.4, 0.4]
+		},
+		"firstperson_lefthand": {
+			"rotation": [0, 45, 0],
+			"scale": [0.4, 0.4, 0.4]
+		},
+		"ground": {
+			"translation": [0, 3, 0],
+			"scale": [0.25, 0.25, 0.25]
+		},
+		"gui": {
+			"rotation": [30, -135, 0],
+			"scale": [0.625, 0.625, 0.625]
+		},
+		"fixed": {
+			"scale": [0.5, 0.5, 0.5]
+		}
+	},
+	"groups": [
+		{
+			"name": "piston_head",
+			"origin": [0, 8, 0],
+			"scope": 0,
+			"color": 0,
+			"children": [0, 1, 2, 3]
+		}
+	]
+}
