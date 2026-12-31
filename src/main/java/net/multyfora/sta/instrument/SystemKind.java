@@ -45,8 +45,10 @@ public enum SystemKind {
     CORIUM(List.of(TEMPERATURE, CORIUM_MASS, DECAY_HEAT),
             List.of(CORIUM_MOLTEN, CORIUM_HOT, CORIUM_COLD)),
     REACTOR_LID(List.of(ROD_INSERTION, COOLANT_LEVEL, PRESSURE, CLADDING_TEMPERATURE, VESSEL_HYDROGEN),
-            List.of(LID_RODS_OUT, LID_FLOODED, LID_PRESSURISED, LID_FUEL_HOT, LID_HYDROGEN, LID_SAFE));
-
+            List.of(LID_RODS_OUT, LID_FLOODED, LID_PRESSURISED, LID_FUEL_HOT, LID_HYDROGEN, LID_SAFE)),
+    SMART_PISTON(List.of(PRESSURE, PISTON_EXTENSION),
+            List.of(HIGH_PRESSURE));
+    
     private final List<Channel> channels;
     private final List<Alarm> alarms;
 

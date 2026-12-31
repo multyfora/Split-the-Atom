@@ -61,6 +61,7 @@ public enum Channel {
     VESSEL_HYDROGEN(Unit.COUNT),
     AIR_HYDROGEN(Unit.PERCENT),
     FALLOUT_DOSE(Unit.GRAY_PER_HOUR),
+    PISTON_EXTENSION(Unit.PERCENT),
     CORIUM_MASS(Unit.COUNT);
 
     private final Unit unit;

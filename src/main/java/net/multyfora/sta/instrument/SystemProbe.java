@@ -14,6 +14,7 @@ import com.simibubi.create.api.equipment.goggles.IProxyHoveringInformation;
 import com.simibubi.create.content.fluids.pump.PumpBlockEntity;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 
+import net.multyfora.sta.piston.SmartPistonBlockEntity;
 import net.multyfora.sta.accumulator.AccumulatorBlockEntity;
 import net.multyfora.sta.fuel.FuelRodBlockEntity;
 import net.multyfora.sta.pump.IndustrialPumpBlockEntity;
@@ -62,6 +63,7 @@ public final class SystemProbe {
     private static final double FUEL_MAX_C = 2800.0D;
     private static final int TOWER_SEARCH = 48;
     private static final double HIGH_DOSE_GRAY_PER_HOUR = 1.0E-3D;
+    private static final int SMART_PISTON_MAX_STEPS = 1024;
 
     private SystemProbe() {
     }
@@ -82,7 +84,8 @@ public final class SystemProbe {
                 || be instanceof TurbineComponent || be instanceof PressuriserBlockEntity
                 || be instanceof CondenserBlockEntity || be instanceof CoolingTowerBlockEntity
                 || be instanceof GeneratorBlockEntity || be instanceof AccumulatorBlockEntity
-                || be instanceof ReinforcedFluidPipeBlockEntity || pump(be);
+                || be instanceof ReinforcedFluidPipeBlockEntity || be instanceof SmartPistonBlockEntity
+                || pump(be);
     }
 
     @Nullable
@@ -138,6 +141,9 @@ public final class SystemProbe {
         }
         if (be instanceof ReinforcedFluidPipeBlockEntity pipe) {
             return pipe(pipe);
+        }
+        if (be instanceof SmartPistonBlockEntity piston) {
+            return piston(piston);
         }
         if (pump(be)) {
             return pump((KineticBlockEntity) be);
@@ -261,6 +267,18 @@ public final class SystemProbe {
                 .value(Channel.ROD_INSERTION, insertion * 100.0D, 100.0D)
                 .alarm(Alarm.RODS_OUT, insertion < 0.05D)
                 .alarm(Alarm.RODS_IN, insertion >= 0.95D)
+                .build();
+    }
+    
+    private static SystemReading piston(SmartPistonBlockEntity piston) {
+        int pressure = piston.getCurrentValue();
+        double maxPressure = piston.getMaxValue();
+        double pistonExtensionPercent = 100 * ((double) piston.getSteps() / SMART_PISTON_MAX_STEPS);
+
+        return SystemReading.builder(SystemKind.SMART_PISTON)
+                .value(Channel.PRESSURE, pressure, maxPressure)
+                .value(Channel.PISTON_EXTENSION, pistonExtensionPercent, 100)
+                .alarm(Alarm.HIGH_PRESSURE, pressure >= maxPressure * 0.9D)
                 .build();
     }
 

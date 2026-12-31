@@ -228,7 +228,11 @@ public class SmartPistonBlockEntity extends KineticBlockEntity implements IContr
     public int getCurrentValue() {
         return (int) pressure;
     }
-
+    
+    public int getSteps() {
+        return steps;
+    }
+    
     @Override
     public MutableComponent format(int value) {
         return Component.translatable("sta.smart_piston.kpa", value);
